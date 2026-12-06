@@ -1,38 +1,53 @@
+
 FROM python:3.9-slim
 
-# System dependencies
+ENV PYTHONUNBUFFERED=1
+ENV NUM_WORKERS=6
+
+# Caches doivent survivre à la suppression du conteneur.
+ENV HF_HOME=/workspace/data/.huggingface
+ENV HF_DATASETS_CACHE=/workspace/data/.huggingface/datasets
+ENV SCIKIT_LEARN_DATA=/workspace/data/.scikit-learn
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     bash \
+    curl \
+    unzip \
     build-essential \
     patchelf \
-    sed \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace
 
-# Clone NPC-Gzip
-RUN git clone \
+# Dépôt original NPC-Gzip
+RUN git clone --depth 1 \
     https://github.com/bazingagin/npc_gzip.git \
     /workspace/npc_gzip
 
-# Install project dependencies
+# Dépendances originales, avec versions compatibles.
 RUN pip install --no-cache-dir \
     -r /workspace/npc_gzip/original_codebase/requirements.txt \
     && pip install --no-cache-dir \
-        "torchdata==0.5.1" \
-        "portalocker>=2.0.0" \
-        "pyarrow==14.0.1" \
-        "fsspec==2023.6.0" \
-        "zstandard==0.21.0" \
-        "datasets==2.14.7" \
-    && pip install --no-cache-dir --no-deps -e /workspace/npc_gzip \
-    && find /usr/local/lib/python3.9/site-packages/torch/lib \
-        -name "*.so*" \
-        -exec patchelf --clear-execstack {} +
+       "pyarrow==14.0.1" \
+       "fsspec==2023.6.0"
 
+# Vérification de l'environnement Torch/TorchText.
+RUN python - <<'PY'
+import torch
+import torchtext
+import torchdata
 
-# Patch main_text.py to make the number of workers configurable
+print("torch:", torch.__version__)
+print("torchtext:", torchtext.__version__)
+print("torchdata:", torchdata.__version__)
+
+assert torch.__version__.startswith("1.13.1")
+assert torchtext.__version__.startswith("0.14.1")
+assert torchdata.__version__.startswith("0.5.1")
+PY
+
+# Patchs minimaux du code original.
 RUN python - <<'PY'
 from pathlib import Path
 import re
@@ -40,44 +55,70 @@ import re
 path = Path("/workspace/npc_gzip/original_codebase/main_text.py")
 source = path.read_text()
 
-# Find the Pool(6) line, regardless of indentation
-pattern = r"(?m)^([ \t]*)with Pool\(\s*6\s*\) as p:"
-
-def replace_pool(match):
-    indent = match.group(1)
-    return (
-        f'{indent}num_workers = int(__import__("os").environ.get("NUM_WORKERS", 6))\n'
-        f'{indent}print(f"Using {{num_workers}} worker processes")\n'
-        f'{indent}with Pool(num_workers) as p:'
+# 1. os est nécessaire pour lire NUM_WORKERS.
+if "import os" not in source:
+    source = source.replace(
+        "from functools import partial",
+        "from functools import partial\nimport os",
+        1,
     )
 
-patched_source, count = re.subn(pattern, replace_pool, source, count=1)
+# 2. Remplacer les Pool(5) et Pool(6) codés en dur.
+source, count = re.subn(
+    r"Pool\(\s*[56]\s*\)",
+    'Pool(int(os.environ.get("NUM_WORKERS", "6")))',
+    source,
+)
 
-if count != 1:
+if count < 2:
     raise RuntimeError(
-        "Could not find 'with Pool(6) as p:' in main_text.py. "
-        "Please inspect the source code."
+        f"Patch multiprocessing incomplet : {count} occurrence(s) remplacée(s)."
     )
 
-path.write_text(patched_source)
+# 3. AG_NEWS renvoie des DataPipes non indexables.
+# Le code NPC-Gzip utilise ensuite dataset[index].
+needle = "        dataset_pair = eval(args.dataset)(root=args.data_dir)"
 
-print("Successfully patched main_text.py")
+replacement = needle + """
+        if args.dataset == "AG_NEWS":
+            print("Materializing AG_NEWS IterDataPipes into indexable lists...")
+            dataset_pair = (
+                list(dataset_pair[0]),
+                list(dataset_pair[1]),
+            )
+            print(
+                "AG_NEWS loaded:",
+                len(dataset_pair[0]),
+                "train /",
+                len(dataset_pair[1]),
+                "test",
+            )
+"""
+
+if needle not in source:
+    raise RuntimeError(
+        "Impossible de trouver le chargement générique des datasets "
+        "dans main_text.py. Vérifier la version du dépôt."
+    )
+
+source = source.replace(needle, replacement, 1)
+path.write_text(source)
+
+print("main_text.py patched successfully")
+print("Multiprocessing occurrences patched:", count)
+print("AG_NEWS materialization patch applied")
 PY
 
+# Vérifie que les imports fonctionnent après les patchs.
+RUN cd /workspace/npc_gzip/original_codebase \
+    && python -c "import main_text; print('NPC-Gzip import OK')"
 
-# Prepare DBpedia dataset
-COPY prepare_dbpedia.py /workspace/prepare_dbpedia.py
-
-RUN python /workspace/prepare_dbpedia.py
-
-# Copy reproduction script
+COPY prepare_datasets.py /workspace/prepare_datasets.py
 COPY run_repro.sh /workspace/run_repro.sh
 
 RUN sed -i 's/\r$//' /workspace/run_repro.sh \
     && chmod +x /workspace/run_repro.sh
 
-# Default number of worker processes
-ENV NUM_WORKERS=6
+WORKDIR /workspace
 
-# Default execution
 ENTRYPOINT ["/bin/bash", "/workspace/run_repro.sh"]

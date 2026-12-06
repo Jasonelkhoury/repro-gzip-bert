@@ -1,80 +1,236 @@
-#!/bin/bash
-set -euo pipefail
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-cd /workspace/npc_gzip/original_codebase
+DATA_DIR="/workspace/data"
+RESULTS_DIR="${RESULTS_DIR:-/workspace/results}"
+CODE_DIR="/workspace/npc_gzip/original_codebase"
 
-mkdir -p /workspace/results
-
-START=$(date +%s)
-
-MODE="${MODE:-pilot}"
+MODE="${MODE:-all}"
 NUM_WORKERS="${NUM_WORKERS:-6}"
+FEWSHOT_REPEATS="${FEWSHOT_REPEATS:-5}"
+FEWSHOT_TEST_PER_CLASS="${FEWSHOT_TEST_PER_CLASS:-100}"
+
 export NUM_WORKERS
+export HF_HOME="$DATA_DIR/.huggingface"
+export HF_DATASETS_CACHE="$HF_HOME/datasets"
+export SCIKIT_LEARN_DATA="$DATA_DIR/.scikit-learn"
 
-echo "======================================"
+cd "$CODE_DIR"
+mkdir -p "$RESULTS_DIR"
+
+echo "=========================================="
 echo "       NPC-GZIP REPRODUCTION"
-echo "======================================"
+echo "=========================================="
 echo "Mode: $MODE"
-echo "Dataset: DBpedia (custom)"
-echo "Data directory: /workspace/data/DBpedia"
-echo "Classes: 14"
-echo "Number of workers: $NUM_WORKERS"
-echo ""
+echo "Workers: $NUM_WORKERS"
+echo "Few-shot repetitions: $FEWSHOT_REPEATS"
+echo "Results: $RESULTS_DIR"
+echo
 
-if [ "$MODE" = "pilot" ]; then
+prepare_datasets() {
+    python -u /workspace/prepare_datasets.py
+}
 
-    echo "=== PILOT TEST DBpedia ==="
-    echo "100 test examples x 560000 training examples"
+run_full() {
+    local dataset="$1"
+    local data_dir="$2"
+    local output_dir="$RESULTS_DIR/full/$dataset"
+    local distance_dir="$output_dir/distance/$dataset/gzip"
 
-    OUTPUT_DIR="/workspace/results/dbpedia_pilot"
-    mkdir -p "$OUTPUT_DIR"
+    mkdir -p "$output_dir"
 
+    # Ne pas mélanger des matrices d'une ancienne exécution avec les nouvelles.
+    # Le code original ne stocke pas de manifeste permettant de les distinguer.
+    if [[ -d "$distance_dir" ]] && \
+       find "$distance_dir" -maxdepth 1 -type f -name '*.npy' -print -quit | grep -q .; then
+        echo "ERROR: des matrices existent déjà dans:"
+        echo "  $distance_dir"
+        echo "Utilise un nouveau RESULTS_DIR ou supprime explicitement cet ancien dossier."
+        return 1
+    fi
+
+    echo
+    echo "=========================================="
+    echo "FULL DATASET: $dataset"
+    echo "=========================================="
+
+    # 1. Calcul et enregistrement des distances.
     python -u main_text.py \
-        --dataset custom \
-        --data_dir /workspace/data/DBpedia \
-        --class_num 14 \
-        --compressor gzip \
-        --all_train \
-        --record \
-        --para \
-        --test_idx_start 0 \
-        --test_idx_end 100 \
-        --output_dir "$OUTPUT_DIR" \
-        2>&1 | tee /workspace/results/dbpedia_pilot.log
-
-elif [ "$MODE" = "full" ]; then
-
-    echo "=== FULL TEST DBpedia ==="
-    echo "70000 test examples x 560000 training examples"
-
-    OUTPUT_DIR="/workspace/results/dbpedia_full"
-    mkdir -p "$OUTPUT_DIR"
-
-    python -u main_text.py \
-        --dataset custom \
-        --data_dir /workspace/data/DBpedia \
-        --class_num 14 \
+        --dataset "$dataset" \
+        --data_dir "$data_dir" \
         --compressor gzip \
         --all_train \
         --all_test \
         --record \
         --para \
-        --output_dir "$OUTPUT_DIR" \
-        2>&1 | tee /workspace/results/dbpedia_full.log
+        --k 2 \
+        --output_dir "$output_dir" \
+        2>&1 | tee "$output_dir/distance.log"
 
-else
-    echo "ERROR: MODE must be pilot or full"
-    exit 1
-fi
+    # 2. Calcul de l'accuracy depuis les matrices enregistrées.
+    python -u main_text.py \
+        --dataset "$dataset" \
+        --data_dir "$data_dir" \
+        --compressor gzip \
+        --all_train \
+        --all_test \
+        --record \
+        --score \
+        --para \
+        --k 2 \
+        --distance_fn "$distance_dir" \
+        --output_dir "$output_dir" \
+        2>&1 | tee "$output_dir/score.log"
 
-END=$(date +%s)
-DURATION=$((END - START))
+    echo "Finished full-data experiment: $dataset"
+}
 
-echo ""
-echo "======================================"
-echo "             RESULTS"
-echo "======================================"
-echo "Execution time: ${DURATION} seconds"
-echo "Execution time: $((DURATION / 60)) minutes"
-echo "======================================"
-echo "=== END ==="
+run_fewshot_agnews() {
+    local shot="$1"
+    local trial="$2"
+    local dataset="AG_NEWS"
+    local output_dir="$RESULTS_DIR/fewshot/AG_NEWS/${shot}shot/trial_${trial}"
+
+    mkdir -p "$output_dir"
+
+    echo
+    echo "=========================================="
+    echo "FEW-SHOT: AG_NEWS"
+    echo "Shots per class: $shot"
+    echo "Trial: $trial"
+    echo "=========================================="
+
+    python -u main_text.py \
+        --dataset "$dataset" \
+        --data_dir "$DATA_DIR/torchtext" \
+        --compressor gzip \
+        --num_train "$shot" \
+        --num_test "$FEWSHOT_TEST_PER_CLASS" \
+        --para \
+        --k 2 \
+        --output_dir "$output_dir" \
+        2>&1 | tee "$output_dir/run.log"
+}
+
+run_fewshot_ood() {
+    local dataset="$1"
+    local data_dir="$2"
+    local trial="$3"
+    local output_dir="$RESULTS_DIR/fewshot_ood/${dataset}/5shot/trial_${trial}"
+
+    mkdir -p "$output_dir"
+
+    echo
+    echo "=========================================="
+    echo "OOD FEW-SHOT: $dataset"
+    echo "Shots per class: 5"
+    echo "Trial: $trial"
+    echo "=========================================="
+
+    # 5 exemples par classe dans le train; tout le split test est évalué.
+    python -u main_text.py \
+        --dataset "$dataset" \
+        --data_dir "$data_dir" \
+        --compressor gzip \
+        --num_train 5 \
+        --all_test \
+        --para \
+        --k 2 \
+        --output_dir "$output_dir" \
+        2>&1 | tee "$output_dir/run.log"
+}
+
+run_all_full() {
+    run_full "AG_NEWS" "$DATA_DIR/torchtext"
+    run_full "20News" "$DATA_DIR"
+    run_full "Ohsumed_single" "$DATA_DIR/Ohsumed"
+    run_full "R8" "$DATA_DIR/R8"
+    run_full "R52" "$DATA_DIR/R52"
+    run_full "kinnews" "$DATA_DIR"
+    run_full "kirnews" "$DATA_DIR"
+    run_full "swahili" "$DATA_DIR"
+    run_full "filipino" "$DATA_DIR/filipino"
+}
+
+run_all_ood_fewshot() {
+    for trial in $(seq 1 "$FEWSHOT_REPEATS"); do
+        run_fewshot_ood "kinnews" "$DATA_DIR" "$trial"
+        run_fewshot_ood "kirnews" "$DATA_DIR" "$trial"
+        run_fewshot_ood "filipino" "$DATA_DIR/filipino" "$trial"
+        run_fewshot_ood "swahili" "$DATA_DIR" "$trial"
+    done
+}
+
+run_all_fewshot() {
+    for shot in 5 10 50 100; do
+        for trial in $(seq 1 "$FEWSHOT_REPEATS"); do
+            run_fewshot_agnews "$shot" "$trial"
+        done
+    done
+
+    run_all_ood_fewshot
+}
+
+case "$MODE" in
+    prepare)
+        prepare_datasets
+        echo "Datasets prepared. No Gzip experiment launched."
+        ;;
+    full)
+        prepare_datasets
+        run_all_full
+        ;;
+    fewshot)
+        prepare_datasets
+        run_all_fewshot
+        ;;
+    all)
+        prepare_datasets
+        run_all_full
+        run_all_fewshot
+        ;;
+    AG_NEWS)
+        run_full "AG_NEWS" "$DATA_DIR/torchtext"
+        ;;
+    20News)
+        run_full "20News" "$DATA_DIR"
+        ;;
+    Ohsumed)
+        prepare_datasets
+        run_full "Ohsumed_single" "$DATA_DIR/Ohsumed"
+        ;;
+    R8)
+        prepare_datasets
+        run_full "R8" "$DATA_DIR/R8"
+        ;;
+    R52)
+        prepare_datasets
+        run_full "R52" "$DATA_DIR/R52"
+        ;;
+    kinnews)
+        prepare_datasets
+        run_full "kinnews" "$DATA_DIR"
+        ;;
+    kirnews)
+        prepare_datasets
+        run_full "kirnews" "$DATA_DIR"
+        ;;
+    swahili)
+        run_full "swahili" "$DATA_DIR"
+        ;;
+    filipino)
+        prepare_datasets
+        run_full "filipino" "$DATA_DIR/filipino"
+        ;;
+    *)
+        echo "Mode inconnu : $MODE" >&2
+        echo "Modes : prepare, full, fewshot, all, AG_NEWS, 20News,"
+        echo "        Ohsumed, R8, R52, kinnews, kirnews, swahili, filipino" >&2
+        exit 1
+        ;;
+esac
+
+echo
+echo "=========================================="
+echo "       REPRODUCTION FINISHED"
+echo "=========================================="
