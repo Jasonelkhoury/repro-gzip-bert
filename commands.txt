@@ -16,7 +16,20 @@ docker run --rm \
   -e NUM_WORKERS=12 \                                
   -v npc-gzip-data:/workspace/data \                      
   -v npc-gzip-results:/workspace/results \      
-  npc-gzip-repro
+  npc-gzip-
+  
+Pour récupérer les résultats few shots : 
+
+mkdir -p results_few_shots                                                                                      
+
+docker run --rm \
+  -v npc-gzip-results:/source:ro \
+  -v "$PWD/results_few_shots:/destination" \
+  --entrypoint bash \
+  npc-gzip-repro \
+  -lc 'cp -a /source/fewshot/. /destination/AG_NEWS/ && cp -a /source/fewshot_ood/. /destination/'
+
+  
 Lancer toutes les expériences Gzip
 
   docker run --rm \
