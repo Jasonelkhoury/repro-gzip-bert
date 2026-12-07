@@ -1,0 +1,51 @@
+docker build -t npc-gzip-repro .
+docker volume create npc-gzip-data
+docker volume create npc-gzip-results
+
+Télécharger et préparer les datasets
+
+docker run --rm \
+  -e MODE=prepare \
+  -v npc-gzip-data:/workspace/data \
+  -v npc-gzip-results:/workspace/results \
+  npc-gzip-repro
+
+Lancer les expériences few shots : 
+docker run --rm \                                                                                               
+  -e MODE=fewshot \             
+  -e NUM_WORKERS=12 \                                
+  -v npc-gzip-data:/workspace/data \                      
+  -v npc-gzip-results:/workspace/results \      
+  npc-gzip-repro
+Lancer toutes les expériences Gzip
+
+  docker run --rm \
+  -e MODE=all \
+  -e NUM_WORKERS=12 \
+  -v npc-gzip-data:/workspace/data \
+  -v npc-gzip-results:/workspace/results \
+  npc-gzip-repro
+
+  Lancer un seul dataset
+
+  docker run --rm \
+  -e MODE=R8 \
+  -e NUM_WORKERS=12 \
+  -v npc-gzip-data:/workspace/data \
+  -v npc-gzip-results:/workspace/results \
+  npc-gzip-repro
+
+  Consulter les résultats
+
+  docker run --rm \
+  -v npc-gzip-results:/results \
+  python:3.9-slim \
+  ls -lh /results
+
+Pour récupérer les fichiers dans le répertoire courant :
+
+docker run --rm \
+  -v npc-gzip-results:/results \
+  -v "$(pwd):/export" \
+  python:3.9-slim \
+  cp -r /results /export/
