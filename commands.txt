@@ -16,7 +16,7 @@ docker run --rm \
   -e NUM_WORKERS=12 \                                
   -v npc-gzip-data:/workspace/data \                      
   -v npc-gzip-results:/workspace/results \      
-  npc-gzip-
+  npc-gzip-repro
   
 Pour récupérer les résultats few shots : 
 
@@ -29,7 +29,7 @@ docker run --rm \
   npc-gzip-repro \
   -lc 'cp -a /source/fewshot/. /destination/AG_NEWS/ && cp -a /source/fewshot_ood/. /destination/'
 
-  
+
 Lancer toutes les expériences Gzip
 
   docker run --rm \
@@ -39,14 +39,7 @@ Lancer toutes les expériences Gzip
   -v npc-gzip-results:/workspace/results \
   npc-gzip-repro
 
-  Lancer un seul dataset
-
-  docker run --rm \
-  -e MODE=R8 \
-  -e NUM_WORKERS=12 \
-  -v npc-gzip-data:/workspace/data \
-  -v npc-gzip-results:/workspace/results \
-  npc-gzip-repro
+  
 
   Consulter les résultats
 
@@ -62,3 +55,28 @@ docker run --rm \
   -v "$(pwd):/export" \
   python:3.9-slim \
   cp -r /results /export/
+
+
+  Lancer les expériences sur un seul dataset : 
+
+  docker run --rm \
+  -e MODE=R8 \
+  -e NUM_WORKERS=12 \
+  -v npc-gzip-data:/workspace/data \
+  -v npc-gzip-results:/workspace/results \
+  npc-gzip-repro
+
+recopier les résultats : 
+
+mkdir -p results/full
+
+docker run --rm \
+  -v npc-gzip-results:/source:ro \
+  -v "$PWD/results:/destination" \
+  --entrypoint bash \
+  npc-gzip-repro \
+  -lc 'cp -a /source/full/R8 /destination/full/'
+
+  Ajouter les résultats au csv : 
+sudo chown -R "$USER":"$(id -gn)" results/
+python3 add_full_result.py R8  
