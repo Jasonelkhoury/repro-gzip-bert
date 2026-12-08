@@ -1,2 +1,9 @@
 dataset,accuracy,score_log
+20News,0.68467870,results/full/20News/score.log
+filipino,0.94508671,results/full/filipino/score.log
+kinnews,0.89116126,results/full/kinnews/score.log
+kirnews,0.90574215,results/full/kirnews/score.log
+Ohsumed_single,0.48256245,results/full/Ohsumed_single/score.log
+R52,0.88940810,results/full/R52/score.log
 R8,0.95157606,results/full/R8/score.log
+swahili,0.92736440,results/full/swahili/score.log
