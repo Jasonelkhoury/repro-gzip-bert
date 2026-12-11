@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+# arrête immédiatement le script en cas d'erreur
 set -Eeuo pipefail
 
 DATA_DIR="/workspace/data"
@@ -9,6 +11,12 @@ MODE="${MODE:-all}"
 NUM_WORKERS="${NUM_WORKERS:-6}"
 FEWSHOT_REPEATS="${FEWSHOT_REPEATS:-5}"
 FEWSHOT_TEST_PER_CLASS="${FEWSHOT_TEST_PER_CLASS:-100}"
+
+DBPEDIA_TEST_SAMPLES="${DBPEDIA_TEST_SAMPLES:-1500}"
+SOGOU_TEST_SAMPLES="${SOGOU_TEST_SAMPLES:-1500}"
+YAHOO_TEST_SAMPLES="${YAHOO_TEST_SAMPLES:-1000}"
+TEST_CHUNK_SIZE="${TEST_CHUNK_SIZE:-500}"
+TEST_OFFSET="${TEST_OFFSET:-0}"
 
 export NUM_WORKERS
 export HF_HOME="$DATA_DIR/.huggingface"
@@ -83,6 +91,92 @@ run_full() {
         2>&1 | tee "$output_dir/score.log"
 
     echo "Finished full-data experiment: $dataset"
+}
+
+get_large_test_samples() {
+    case "$1" in
+        DBpedia)      echo "$DBPEDIA_TEST_SAMPLES" ;;
+        SogouNews)    echo "$SOGOU_TEST_SAMPLES" ;;
+        YahooAnswers) echo "$YAHOO_TEST_SAMPLES" ;;
+        *) echo "Dataset large inconnu : $1" >&2; return 1 ;;
+    esac
+}
+
+get_large_class_num() {
+    case "$1" in
+        DBpedia)      echo "14" ;;
+        SogouNews)    echo "5" ;;
+        YahooAnswers) echo "10" ;;
+        *) echo "Dataset large inconnu : $1" >&2; return 1 ;;
+    esac
+}
+
+run_large_full_chunked() {
+    local dataset="$1"
+    local data_dir="$2"
+    local target_samples
+    target_samples="$(get_large_test_samples "$dataset")"
+    local class_num
+    class_num="$(get_large_class_num "$dataset")"
+    local chunk_size="${TEST_CHUNK_SIZE:-500}"
+    local start_offset="${TEST_OFFSET:-0}"
+    local output_dir="$RESULTS_DIR/full/$dataset"
+    local distance_dir="$output_dir/distance/custom/gzip"
+
+    mkdir -p "$output_dir"
+
+    echo
+    echo "=========================================="
+    echo "LARGE FULL DATASET (CHUNKED): $dataset"
+    echo "Target test samples: $target_samples | Chunk size: $chunk_size | Start offset: $start_offset"
+    echo "=========================================="
+
+    local current="$start_offset"
+    while (( current < target_samples )); do
+        local remaining=$(( target_samples - current ))
+        local step=$(( remaining < chunk_size ? remaining : chunk_size ))
+        local next_idx=$(( current + step ))
+
+        echo
+        echo "------------------------------------------"
+        echo "$dataset test indices [$current : $next_idx)"
+        echo "------------------------------------------"
+
+        python -u main_text.py \
+            --dataset "custom" \
+            --class_num "$class_num" \
+            --data_dir "$data_dir" \
+            --compressor gzip \
+            --all_train \
+            --test_idx_start "$current" \
+            --test_idx_end "$next_idx" \
+            --record \
+            --para \
+            --k 2 \
+            --output_dir "$output_dir" \
+            2>&1 | tee -a "$output_dir/distance.log"
+
+        current="$next_idx"
+    done
+
+    if [[ -d "$distance_dir" ]]; then
+        python -u main_text.py \
+            --dataset "custom" \
+            --class_num "$class_num" \
+            --data_dir "$data_dir" \
+            --compressor gzip \
+            --all_train \
+            --all_test \
+            --record \
+            --score \
+            --para \
+            --k 2 \
+            --distance_fn "$distance_dir" \
+            --output_dir "$output_dir" \
+            2>&1 | tee "$output_dir/score.log"
+    fi
+
+    echo "Finished large-data experiment: $dataset"
 }
 
 run_fewshot_agnews() {
@@ -216,16 +310,32 @@ case "$MODE" in
         run_full "kirnews" "$DATA_DIR"
         ;;
     swahili)
+        prepare_datasets
         run_full "swahili" "$DATA_DIR"
         ;;
     filipino)
         prepare_datasets
         run_full "filipino" "$DATA_DIR/filipino"
         ;;
+    DBpedia)
+        run_large_full_chunked "DBpedia" "$DATA_DIR/hf_custom/DBpedia"
+        ;;
+    SogouNews)
+        run_large_full_chunked "SogouNews" "$DATA_DIR/hf_custom/SogouNews"
+        ;;
+    YahooAnswers)
+        run_large_full_chunked "YahooAnswers" "$DATA_DIR/hf_custom/YahooAnswers"
+        ;;
+    large_full)
+        run_large_full_chunked "DBpedia" "$DATA_DIR/hf_custom/DBpedia"
+        run_large_full_chunked "SogouNews" "$DATA_DIR/hf_custom/SogouNews"
+        run_large_full_chunked "YahooAnswers" "$DATA_DIR/hf_custom/YahooAnswers"
+        ;;
     *)
         echo "Mode inconnu : $MODE" >&2
         echo "Modes : prepare, full, fewshot, all, AG_NEWS, 20News,"
-        echo "        Ohsumed, R8, R52, kinnews, kirnews, swahili, filipino" >&2
+        echo "        Ohsumed, R8, R52, kinnews, kirnews, swahili, filipino,"
+        echo "        DBpedia, SogouNews, YahooAnswers, large_full" >&2
         exit 1
         ;;
 esac

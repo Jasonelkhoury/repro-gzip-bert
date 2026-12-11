@@ -8,14 +8,18 @@ validates those exact configs so that the later experiment uses the same cache.
 
 import csv
 import hashlib
+import json
+import os
 import shutil
 import subprocess
 import urllib.request
 import zipfile
 from collections import Counter
 from pathlib import Path
+from typing import Optional
 
 from datasets import load_dataset
+from torchtext import datasets as tt_datasets
 
 DATA = Path("/workspace/data")
 RAW = DATA / "raw"
@@ -46,6 +50,42 @@ EXPECTED_DENGUE_EFFECTIVE = {"train": 3181, "test": 346}
 EXPECTED_DENGUE_HEADER = [
     "text", "absent", "dengue", "health", "mosquito", "sick"
 ]
+
+LARGE_DATASETS_CONFIG = {
+    "DBpedia": {
+        "env_var": "DBPEDIA_TEST_SAMPLES",
+        "default_samples": 1500,
+        "loader": tt_datasets.DBpedia,
+    },
+    "SogouNews": {
+        "env_var": "SOGOU_TEST_SAMPLES",
+        "default_samples": 1500,
+        "loader": tt_datasets.SogouNews,
+    },
+    "YahooAnswers": {
+        "env_var": "YAHOO_TEST_SAMPLES",
+        "default_samples": 1000,
+        "loader": tt_datasets.YahooAnswers,
+    },
+}
+
+HF_LARGE_DATASETS = {
+    "DBpedia": {
+        "repo": "fancyzhx/dbpedia_14",
+        "text_fields": ["title", "content"],
+        "label_field": "label",
+    },
+    "SogouNews": {
+        "repo": "community-datasets/sogou_news",
+        "text_fields": ["title", "content"],
+        "label_field": "label",
+    },
+    "YahooAnswers": {
+        "repo": "community-datasets/yahoo_answers_topics",
+        "text_fields": ["question_title", "question_content", "best_answer"],
+        "label_field": "topic",
+    },
+}
 
 
 def clone_if_missing(url, destination):
@@ -391,6 +431,110 @@ def download_dengue():
     validate_dengue(train_csv, test_csv)
 
 
+def _write_split_tsv(path: Path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as f:
+        for label, text in rows:
+            clean_label = str(label).replace("\t", " ").replace("\n", " ").replace("\r", " ")
+            clean_text = str(text).replace("\t", " ").replace("\n", " ").replace("\r", " ")
+            f.write(f"{clean_label}\t{clean_text}\n")
+
+
+def prepare_large_subset(dataset_name: str, offset: int = 0, limit: Optional[int] = None):
+    """Materialize full train split + a slice [offset : offset+limit] of test split.
+
+    Note: If main_text.py calls torchtext.datasets.<Name>(root=data_dir) directly,
+    verify how your local torchtext version reads from `root` (or point a custom
+    data_dir if needed). This writes explicit train/test TSVs and metadata so
+    chunked runs are traceable and reproducible.
+    """
+    if dataset_name not in LARGE_DATASETS_CONFIG:
+        raise ValueError(f"Dataset non supporté : {dataset_name}")
+
+    cfg = LARGE_DATASETS_CONFIG[dataset_name]
+    target_total = int(os.environ.get(cfg["env_var"], str(cfg["default_samples"])))
+    effective_limit = target_total if limit is None else min(limit, max(0, target_total - offset))
+
+    if effective_limit <= 0:
+        raise ValueError(
+            f"{dataset_name}: tranche invalide (offset={offset}, limit={limit}, target_total={target_total})"
+        )
+
+    subset_dir = DATA / dataset_name / f"offset_{offset}_n_{effective_limit}"
+    meta_path = subset_dir / "meta.json"
+
+    if meta_path.exists():
+        print(f"[SKIP] Sous-ensemble déjà préparé : {subset_dir}")
+        return subset_dir
+
+    DATA.mkdir(parents=True, exist_ok=True)
+    print(f"[LOAD] Chargement complet de {dataset_name} via torchtext...")
+    train_pipe, test_pipe = cfg["loader"](root=str(DATA))
+
+    train_rows = list(train_pipe)
+    test_all = list(test_pipe)
+
+    end_idx = min(offset + effective_limit, len(test_all))
+    test_slice = test_all[offset:end_idx]
+
+    if not test_slice:
+        raise RuntimeError(f"{dataset_name}: aucun échantillon de test dans [{offset}:{end_idx}]")
+
+    _write_split_tsv(subset_dir / "train.tsv", train_rows)
+    _write_split_tsv(subset_dir / "test.tsv", test_slice)
+
+    meta = {
+        "dataset": dataset_name,
+        "train_total": len(train_rows),
+        "test_total_original": len(test_all),
+        "target_test_samples": target_total,
+        "offset": offset,
+        "end": end_idx,
+        "slice_count": len(test_slice),
+    }
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(
+        f"[READY] {dataset_name}: train={len(train_rows)}, "
+        f"test_slice=[{offset}:{end_idx}] ({len(test_slice)} lignes) -> {subset_dir}"
+    )
+    return subset_dir
+
+
+def _format_hf_row(row: dict, text_fields: list, label_field: str):
+    label = row.get(label_field)
+    parts = [str(row[f]).strip() for f in text_fields if f in row and row[f]]
+    text = " ".join(parts).replace("\r", " ").replace("\n", " ").strip()
+    return label, text
+
+
+def prepare_hf_large_datasets():
+    """Download DBpedia, SogouNews and YahooAnswers from Hugging Face and write local train.txt / test.txt."""
+    for name, cfg in HF_LARGE_DATASETS.items():
+        out_dir = DATA / "hf_custom" / name
+        train_out = out_dir / "train.txt"
+        test_out = out_dir / "test.txt"
+
+        if train_out.exists() and test_out.exists():
+            print(f"[SKIP] {name} déjà exporté dans {out_dir}")
+            continue
+
+        print(f"\nDownloading {cfg['repo']} from Hugging Face for {name}...")
+        ds = load_dataset(cfg["repo"])
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        for split_name, dst_path in (("train", train_out), ("test", test_out)):
+            if split_name not in ds:
+                raise RuntimeError(f"{cfg['repo']}: split '{split_name}' introuvable.")
+            with dst_path.open("w", encoding="utf-8", newline="") as f:
+                for row in ds[split_name]:
+                    label, text = _format_hf_row(row, cfg["text_fields"], cfg["label_field"])
+                    clean_label = str(label).replace("\t", " ").replace("\n", " ").replace("\r", " ").strip()
+                    clean_text = str(text).replace("\t", " ").replace("\n", " ").replace("\r", " ").strip()
+                    f.write(f"{clean_label}\t{clean_text}\n")
+
+        print(f"[CHECK] {name} exporté vers {out_dir}")
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
@@ -398,6 +542,7 @@ def main():
     download_textgcn_datasets()
     validate_kinnews_kirnews()
     download_dengue()
+    prepare_hf_large_datasets()
 
     print("\nAll local/Hugging Face datasets prepared and validated.")
 

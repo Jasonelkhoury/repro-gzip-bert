@@ -1,14 +1,26 @@
-
 FROM python:3.9-slim
 
-ENV PYTHONUNBUFFERED=1
-ENV NUM_WORKERS=6
+# désactive le tamponnage de sortie standard pour voir les logs dans docker
+ENV PYTHONUNBUFFERED=1 
+
+ENV NUM_WORKERS=12
 
 # Caches doivent survivre à la suppression du conteneur.
 ENV HF_HOME=/workspace/data/.huggingface
 ENV HF_DATASETS_CACHE=/workspace/data/.huggingface/datasets
 ENV SCIKIT_LEARN_DATA=/workspace/data/.scikit-learn
 
+# Tailles de test par dataset (0 = split test complet)
+ENV DBPEDIA_TEST_SAMPLES=1500
+ENV SOGOU_TEST_SAMPLES=1500
+ENV YAHOO_TEST_SAMPLES=1000
+
+# Découpage optionnel en tranches (ex. 500 par 500)
+ENV TEST_CHUNK_SIZE=500
+ENV TEST_OFFSET=0
+ENV SEED=42
+
+# Installation des paquets nécessaire
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     bash \
@@ -18,8 +30,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     patchelf \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /workspace
 
+WORKDIR /workspace
 # Dépôt original NPC-Gzip
 RUN git clone --depth 1 \
     https://github.com/bazingagin/npc_gzip.git \
@@ -47,7 +59,7 @@ assert torchtext.__version__.startswith("0.14.1")
 assert torchdata.__version__.startswith("0.5.1")
 PY
 
-# Patchs minimaux du code original.
+# Patchs du code original.
 RUN python - <<'PY'
 from pathlib import Path
 import re
@@ -76,12 +88,12 @@ if count < 2:
     )
 
 # 3. AG_NEWS renvoie des DataPipes non indexables.
-# Le code NPC-Gzip utilise ensuite dataset[index].
+# Le code  utilise ensuite dataset[index].
 needle = "        dataset_pair = eval(args.dataset)(root=args.data_dir)"
 
 replacement = needle + """
-        if args.dataset == "AG_NEWS":
-            print("Materializing AG_NEWS IterDataPipes into indexable lists...")
+        if args.dataset in ("AG_NEWS", "DBpedia", "SogouNews", "YahooAnswers"):
+            print(f"Materializing {args.dataset} IterDataPipes into indexable lists...")
             dataset_pair = (
                 list(dataset_pair[0]),
                 list(dataset_pair[1]),
@@ -109,10 +121,11 @@ print("Multiprocessing occurrences patched:", count)
 print("AG_NEWS materialization patch applied")
 PY
 
-# Vérifie que les imports fonctionnent après les patchs.
+# Vérifie que les imports fonctionnent après les patchs
 RUN cd /workspace/npc_gzip/original_codebase \
     && python -c "import main_text; print('NPC-Gzip import OK')"
 
+# Copie des scripts dans le conteneur
 COPY prepare_datasets.py /workspace/prepare_datasets.py
 COPY run_repro.sh /workspace/run_repro.sh
 
