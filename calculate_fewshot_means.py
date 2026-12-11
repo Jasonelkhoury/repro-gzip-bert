@@ -11,6 +11,9 @@ experiments = {
     "kirnews": [5],
     "filipino": [5],
     "swahili": [5],
+    "DBpedia": [5, 10, 50, 100],
+    "SogouNews": [5, 10, 50, 100],
+    
 }
 
 results = []

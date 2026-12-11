@@ -121,6 +121,21 @@ print("Multiprocessing occurrences patched:", count)
 print("AG_NEWS materialization patch applied")
 PY
 
+RUN python - <<'PY'
+from pathlib import Path
+
+path = Path("/workspace/npc_gzip/original_codebase/data.py")
+source = path.read_text(encoding="utf-8")
+
+old = "select_text = np.array(label2text[c])[select_idx]"
+new = "select_text = [label2text[c][int(i)] for i in select_idx]"
+
+assert old in source, "Ligne np.array(label2text[c])[select_idx] introuvable dans data.py"
+source = source.replace(old, new)
+path.write_text(source, encoding="utf-8")
+print("data.py patché avec succès (indexation par liste au lieu de np.array).")
+PY
+
 # Vérifie que les imports fonctionnent après les patchs
 RUN cd /workspace/npc_gzip/original_codebase \
     && python -c "import main_text; print('NPC-Gzip import OK')"

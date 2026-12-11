@@ -3,7 +3,7 @@
 # arrête immédiatement le script en cas d'erreur
 set -Eeuo pipefail
 
-DATA_DIR="/workspace/data"
+DATA_DIR="${DATA_DIR:-/workspace/data}"
 RESULTS_DIR="${RESULTS_DIR:-/workspace/results}"
 CODE_DIR="/workspace/npc_gzip/original_codebase"
 
@@ -179,31 +179,65 @@ run_large_full_chunked() {
     echo "Finished large-data experiment: $dataset"
 }
 
-run_fewshot_agnews() {
-    local shot="$1"
-    local trial="$2"
-    local dataset="AG_NEWS"
-    local output_dir="$RESULTS_DIR/fewshot/AG_NEWS/${shot}shot/trial_${trial}"
+run_fewshot_dataset() {
+    local dataset="$1"
+    local data_dir="$2"
+    local shot="$3"
+    local trial="$4"
+    local class_num="${5:-}"
+    local output_dir="$RESULTS_DIR/fewshot/${dataset}/${shot}shot/trial_${trial}"
 
     mkdir -p "$output_dir"
 
     echo
     echo "=========================================="
-    echo "FEW-SHOT: AG_NEWS"
+    echo "FEW-SHOT: $dataset"
     echo "Shots per class: $shot"
     echo "Trial: $trial"
     echo "=========================================="
 
-    python -u main_text.py \
-        --dataset "$dataset" \
-        --data_dir "$DATA_DIR/torchtext" \
-        --compressor gzip \
-        --num_train "$shot" \
-        --num_test "$FEWSHOT_TEST_PER_CLASS" \
-        --para \
-        --k 2 \
-        --output_dir "$output_dir" \
-        2>&1 | tee "$output_dir/run.log"
+    if [[ -n "$class_num" ]]; then
+        python -u main_text.py \
+            --dataset "custom" \
+            --class_num "$class_num" \
+            --data_dir "$data_dir" \
+            --compressor gzip \
+            --num_train "$shot" \
+            --num_test "$FEWSHOT_TEST_PER_CLASS" \
+            --para \
+            --k 2 \
+            --output_dir "$output_dir" \
+            2>&1 | tee "$output_dir/run.log"
+    else
+        python -u main_text.py \
+            --dataset "$dataset" \
+            --data_dir "$data_dir" \
+            --compressor gzip \
+            --num_train "$shot" \
+            --num_test "$FEWSHOT_TEST_PER_CLASS" \
+            --para \
+            --k 2 \
+            --output_dir "$output_dir" \
+            2>&1 | tee "$output_dir/run.log"
+    fi
+}
+
+run_fewshot_agnews() {
+    local shot="$1"
+    local trial="$2"
+    run_fewshot_dataset "AG_NEWS" "$DATA_DIR/torchtext" "$shot" "$trial"
+}
+
+run_fewshot_dbpedia() {
+    local shot="$1"
+    local trial="$2"
+    run_fewshot_dataset "DBpedia" "$DATA_DIR/hf_custom/DBpedia" "$shot" "$trial" "14"
+}
+
+run_fewshot_sogou() {
+    local shot="$1"
+    local trial="$2"
+    run_fewshot_dataset "SogouNews" "$DATA_DIR/hf_custom/SogouNews" "$shot" "$trial" "5"
 }
 
 run_fewshot_ood() {
@@ -259,6 +293,8 @@ run_all_fewshot() {
     for shot in 5 10 50 100; do
         for trial in $(seq 1 "$FEWSHOT_REPEATS"); do
             run_fewshot_agnews "$shot" "$trial"
+            run_fewshot_dbpedia "$shot" "$trial"
+            run_fewshot_sogou "$shot" "$trial"
         done
     done
 
@@ -277,6 +313,22 @@ case "$MODE" in
     fewshot)
         prepare_datasets
         run_all_fewshot
+        ;;
+    fewshot_dbpedia)
+        prepare_datasets
+        for shot in 5 10 50 100; do
+            for trial in $(seq 1 "$FEWSHOT_REPEATS"); do
+                run_fewshot_dbpedia "$shot" "$trial"
+            done
+        done
+        ;;
+    fewshot_sogou)
+        prepare_datasets
+        for shot in 5 10 50 100; do
+            for trial in $(seq 1 "$FEWSHOT_REPEATS"); do
+                run_fewshot_sogou "$shot" "$trial"
+            done
+        done
         ;;
     all)
         prepare_datasets
@@ -333,9 +385,9 @@ case "$MODE" in
         ;;
     *)
         echo "Mode inconnu : $MODE" >&2
-        echo "Modes : prepare, full, fewshot, all, AG_NEWS, 20News,"
-        echo "        Ohsumed, R8, R52, kinnews, kirnews, swahili, filipino,"
-        echo "        DBpedia, SogouNews, YahooAnswers, large_full" >&2
+        echo "Modes : prepare, full, fewshot, fewshot_dbpedia, fewshot_sogou, all,"
+        echo "        AG_NEWS, 20News, Ohsumed, R8, R52, kinnews, kirnews, swahili,"
+        echo "        filipino, DBpedia, SogouNews, YahooAnswers, large_full" >&2
         exit 1
         ;;
 esac
