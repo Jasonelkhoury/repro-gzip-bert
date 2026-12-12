@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""Prepare the local datasets used by the original NPC-Gzip loaders.
+"""Prepare and validate local and Hugging Face datasets for NPC-Gzip.
 
-KINNEWS/KIRNEWS are loaded directly by NPC-Gzip from Hugging Face using the
-original configs (kinnews_cleaned / kirnews_cleaned). This script preloads and
-validates those exact configs so that the later experiment uses the same cache.
+Prepares TextGCN local datasets (R8, R52, Ohsumed), validates Kinnews/Kirnews
+from Hugging Face, downloads and verifies Dengue Filipino, and exports
+DBpedia, SogouNews, and YahooAnswers from Hugging Face into local
+train.txt / test.txt files under hf_custom/.
 """
 
 import csv
 import hashlib
-import json
-import os
 import shutil
 import subprocess
 import urllib.request
 import zipfile
 from collections import Counter
 from pathlib import Path
-from typing import Optional
 
 from datasets import load_dataset
-from torchtext import datasets as tt_datasets
 
 DATA = Path("/workspace/data")
 RAW = DATA / "raw"
@@ -50,24 +47,6 @@ EXPECTED_DENGUE_EFFECTIVE = {"train": 3181, "test": 346}
 EXPECTED_DENGUE_HEADER = [
     "text", "absent", "dengue", "health", "mosquito", "sick"
 ]
-
-LARGE_DATASETS_CONFIG = {
-    "DBpedia": {
-        "env_var": "DBPEDIA_TEST_SAMPLES",
-        "default_samples": 1500,
-        "loader": tt_datasets.DBpedia,
-    },
-    "SogouNews": {
-        "env_var": "SOGOU_TEST_SAMPLES",
-        "default_samples": 1500,
-        "loader": tt_datasets.SogouNews,
-    },
-    "YahooAnswers": {
-        "env_var": "YAHOO_TEST_SAMPLES",
-        "default_samples": 1000,
-        "loader": tt_datasets.YahooAnswers,
-    },
-}
 
 HF_LARGE_DATASETS = {
     "DBpedia": {
@@ -264,6 +243,7 @@ def validate_local(name, train, test):
 
 
 def download_textgcn_datasets():
+    # Clone TextGCN once to build local files for R8, R52, and Ohsumed;
     clone_if_missing(
         "https://github.com/yao8839836/text_gcn.git",
         TEXTGCN_REPO,
@@ -282,7 +262,13 @@ def download_textgcn_datasets():
 
 
 def validate_kinnews_kirnews():
-    """Validate the exact HF configs already used by original data.py."""
+    """Validate and pre-cache Kinnews/Kirnews for direct HF loading later.
+
+    Unlike datasets converted into local files here, Kinnews and Kirnews are
+    loaded directly from Hugging Face by the original NPC-Gzip code at run
+    time. Checking them here populates the local HF cache early and verifies
+    expected split sizes and declared label names.
+    """
     for config, (expected_train, expected_test) in EXPECTED_KINNEWS.items():
         print(f"\nLoading {KINNEWS_REPO} / {config}")
         dataset = load_dataset(KINNEWS_REPO, config)
@@ -431,84 +417,45 @@ def download_dengue():
     validate_dengue(train_csv, test_csv)
 
 
-def _write_split_tsv(path: Path, rows):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as f:
-        for label, text in rows:
-            clean_label = str(label).replace("\t", " ").replace("\n", " ").replace("\r", " ")
-            clean_text = str(text).replace("\t", " ").replace("\n", " ").replace("\r", " ")
-            f.write(f"{clean_label}\t{clean_text}\n")
-
-
-def prepare_large_subset(dataset_name: str, offset: int = 0, limit: Optional[int] = None):
-    """Materialize full train split + a slice [offset : offset+limit] of test split.
-
-    Note: If main_text.py calls torchtext.datasets.<Name>(root=data_dir) directly,
-    verify how your local torchtext version reads from `root` (or point a custom
-    data_dir if needed). This writes explicit train/test TSVs and metadata so
-    chunked runs are traceable and reproducible.
-    """
-    if dataset_name not in LARGE_DATASETS_CONFIG:
-        raise ValueError(f"Dataset non supporté : {dataset_name}")
-
-    cfg = LARGE_DATASETS_CONFIG[dataset_name]
-    target_total = int(os.environ.get(cfg["env_var"], str(cfg["default_samples"])))
-    effective_limit = target_total if limit is None else min(limit, max(0, target_total - offset))
-
-    if effective_limit <= 0:
-        raise ValueError(
-            f"{dataset_name}: tranche invalide (offset={offset}, limit={limit}, target_total={target_total})"
-        )
-
-    subset_dir = DATA / dataset_name / f"offset_{offset}_n_{effective_limit}"
-    meta_path = subset_dir / "meta.json"
-
-    if meta_path.exists():
-        print(f"[SKIP] Sous-ensemble déjà préparé : {subset_dir}")
-        return subset_dir
-
-    DATA.mkdir(parents=True, exist_ok=True)
-    print(f"[LOAD] Chargement complet de {dataset_name} via torchtext...")
-    train_pipe, test_pipe = cfg["loader"](root=str(DATA))
-
-    train_rows = list(train_pipe)
-    test_all = list(test_pipe)
-
-    end_idx = min(offset + effective_limit, len(test_all))
-    test_slice = test_all[offset:end_idx]
-
-    if not test_slice:
-        raise RuntimeError(f"{dataset_name}: aucun échantillon de test dans [{offset}:{end_idx}]")
-
-    _write_split_tsv(subset_dir / "train.tsv", train_rows)
-    _write_split_tsv(subset_dir / "test.tsv", test_slice)
-
-    meta = {
-        "dataset": dataset_name,
-        "train_total": len(train_rows),
-        "test_total_original": len(test_all),
-        "target_test_samples": target_total,
-        "offset": offset,
-        "end": end_idx,
-        "slice_count": len(test_slice),
-    }
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    print(
-        f"[READY] {dataset_name}: train={len(train_rows)}, "
-        f"test_slice=[{offset}:{end_idx}] ({len(test_slice)} lignes) -> {subset_dir}"
+def _clean_tsv_field(value) -> str:
+    """Remove tabs and line breaks so a label or text stays on one TSV line."""
+    return (
+        str(value)
+        .replace("\t", " ")
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .strip()
     )
-    return subset_dir
 
 
-def _format_hf_row(row: dict, text_fields: list, label_field: str):
-    label = row.get(label_field)
-    parts = [str(row[f]).strip() for f in text_fields if f in row and row[f]]
-    text = " ".join(parts).replace("\r", " ").replace("\n", " ").strip()
+def _format_hf_row(row: dict, text_fields: list, label_field: str) -> tuple[str, str]:
+    """Build a single (clean_label, clean_text) pair from a Hugging Face row."""
+    label = _clean_tsv_field(row.get(label_field, ""))
+    parts = [
+        str(row[field]).strip()
+        for field in text_fields
+        if field in row and row[field]
+    ]
+    text = _clean_tsv_field(" ".join(parts))
     return label, text
 
 
-def prepare_hf_large_datasets():
-    """Download DBpedia, SogouNews and YahooAnswers from Hugging Face and write local train.txt / test.txt."""
+def _write_hf_split(rows, dst_path: Path, text_fields: list, label_field: str) -> None:
+    """Write one dataset split to a tab-separated text file."""
+    with dst_path.open("w", encoding="utf-8", newline="") as f:
+        for row in rows:
+            label, text = _format_hf_row(row, text_fields, label_field)
+            f.write(f"{label}\t{text}\n")
+
+
+def prepare_hf_large_datasets() -> None:
+    """Export DBpedia, SogouNews, and YahooAnswers from Hugging Face locally.
+
+    Writes local train.txt and test.txt files under hf_custom/ so runs can
+    use --dataset custom without relying on legacy torchtext loaders. Unlike
+    validate_kinnews_kirnews(), this checks split presence rather than
+    hardcoded row counts.
+    """
     for name, cfg in HF_LARGE_DATASETS.items():
         out_dir = DATA / "hf_custom" / name
         train_out = out_dir / "train.txt"
@@ -525,12 +472,12 @@ def prepare_hf_large_datasets():
         for split_name, dst_path in (("train", train_out), ("test", test_out)):
             if split_name not in ds:
                 raise RuntimeError(f"{cfg['repo']}: split '{split_name}' introuvable.")
-            with dst_path.open("w", encoding="utf-8", newline="") as f:
-                for row in ds[split_name]:
-                    label, text = _format_hf_row(row, cfg["text_fields"], cfg["label_field"])
-                    clean_label = str(label).replace("\t", " ").replace("\n", " ").replace("\r", " ").strip()
-                    clean_text = str(text).replace("\t", " ").replace("\n", " ").replace("\r", " ").strip()
-                    f.write(f"{clean_label}\t{clean_text}\n")
+            _write_hf_split(
+                ds[split_name],
+                dst_path,
+                cfg["text_fields"],
+                cfg["label_field"],
+            )
 
         print(f"[CHECK] {name} exporté vers {out_dir}")
 
@@ -539,9 +486,12 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
 
+    # Local file-based datasets and checksum-verified archive
     download_textgcn_datasets()
-    validate_kinnews_kirnews()
     download_dengue()
+
+    # Pre-check/cache direct HF datasets, then export large HF datasets locally
+    validate_kinnews_kirnews()
     prepare_hf_large_datasets()
 
     print("\nAll local/Hugging Face datasets prepared and validated.")
