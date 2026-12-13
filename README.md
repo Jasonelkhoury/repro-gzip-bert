@@ -1,0 +1,382 @@
+#  Reproduction of Text Classification with Gzip
+
+*Jason EL KHOURY and Tho Huy HOANG*
+
+*Zhiying Jiang, Matthew Y. R. Yang, Mikhail Tsirlin, Raphael Tang, Yiqin Dai, and Jimmy Lin. (2023). “Low-Resource” Text Classification: A Parameter-Free Classification Method with Compressors. Findings of the Association for Computational Linguistics: ACL 2023, pp. 6810–6828.*
+*https://aclanthology.org/2023.findings-acl.426.pdf*
+
+*Source code: github.com/bazingagin/npc_gzip*
+
+## Introduction
+
+This project aims to reproduce the results of a paper that studies the efficiency of text classification using the Gzip compressor combined with a k-nearest neighbors (k-NN) classifier. The paper shows that this method can outperform BERT, a much heavier neural network model with 1.4M parameters that requires a training phase, as well as other models that were not included in our study.
+
+We therefore tried to reproduce the results obtained in the paper with both Gzip + k-NN and BERT. Overall, our reproduction was successful. Our approach was to use the original code provided by the authors for Gzip + k-NN and the official code of the used version of BERT in the paper. And reproduce the results on the exact datasets in the paper. 
+
+## What the study is about
+
+*Steps 1 and 2 of the instructions: AI-free, short answers, in your own words.*
+
+### Research question and results
+
+- **Main research question or hypothesis, and why it is significant:** The main question is whether a  compression based method, using Gzip and k-NN, can achieve results comparable to a more complex model such as BERT.
+
+- **Gap addressed and prior work it builds upon or differs from:** The paper studies whether text classification can be performed effectively without neural networks, but using a compression algorithm instead.
+
+- **Primary objectives, and secondary or exploratory questions (if any):** Our main objective was to reproduce the results obtained with Gzip + k-NN and compare them with the BERT results. We also aimed to identify the impact of choices that were not clearly specified in the paper, such as some BERT parameters.
+
+- **Key results:** The results presented in the paper show that the method combining Gzip and k-NN (with k = 2 in the original source code) can outperform BERT. The results are very close on in-distribution datasets, while Gzip + k-NN achieves better results on out-of-distribution datasets.
+At first, this result seems quite impressive, since Gzip is a compression algorithm that processes text as raw strings of bytes and looks for repeated patterns, without having any knowledge of the language itself.
+
+### What reproducing requires
+
+
+- **Data, source code, software and inputs:** For our reproduction, we used the original source code provided by the authors for the Gzip + k-NN method. Some of the datasets used in the paper are loaded directly through libraries such as `torchtext` and `scikit-learn`, so we used the corresponding original library loaders. Other datasets are loaded locally by the original source code. And since the paper does not specify the datasets sources, we therefore had to identify and retrieve them from external sources, notably Hugging Face and the TextGCN repository. Noting that we checked the datasets names, training and testing set sizes, and number of classes to make sure they matched the descriptions in the paper. 
+
+  Below the sources of every dataset used. 
+
+    | Dataset | Source |
+    |---|---|
+    | AG News | [TorchText](https://pypi.org/project/torchtext/0.14.1/) | 
+    | 20News | [Scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.fetch_20newsgroups.html) | 
+    | Ohsumed | [TextGCN repository](https://github.com/yao8839836/text_gcn) | 
+    | R8 | [TextGCN repository](https://github.com/yao8839836/text_gcn) | 
+    | R52 | [TextGCN repository](https://github.com/yao8839836/text_gcn) | 
+    | Kinnews | [Hugging Face/kinnews_kirnews](https://huggingface.co/datasets/andreniyongabo/kinnews_kirnews) | 
+    | Kirnews | [Hugging Face/kinnews_kirnews](https://huggingface.co/datasets/andreniyongabo/kinnews_kirnews) | 
+    | Swahili | [Hugging Face/swahili_news](https://huggingface.co/datasets/swahili_news) | 
+    | Filipino | [Hugging Face/dengue_filipino](https://huggingface.co/datasets/jcblaise/dengue_filipino) | 
+    | DBpedia |  [Hugging Face/DBpedia](https://huggingface.co/datasets/fancyzhx/dbpedia_14) | 
+    | SogouNews |  [Hugging Face/SogouNews](https://huggingface.co/datasets/community-datasets/sogou_news) | 
+    | YahooAnswers |  [Hugging Face/YahooAnswers](https://huggingface.co/datasets/community-datasets/yahoo_answers_topics) | 
+
+- **Methods and algorithms:** We used the Gzip + k-NN implementation provided by the authors. For BERT, we used the original implementation of the version used in the paper [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased)
+
+- **Material resources:** Each of us had access to a computer with a 14-core processor. This allowed us to speed up the Gzip experiments by using 12 processes instead of the 6 used in the original source code.
+
+  For the BERT experiments, we used Kaggle Notebooks to perform the computations. Regarding storage, the Gzip experiments required XX GB of space for the results, and YY GB for BERT. 
+
+  ### Ambiguities and variability factors
+ - Missing datasets sources mentioned up here. 
+
+ - The few-shot experiments rely on randomly selected training examples. As a result, different trials can produce different results depending on which examples are selected.
+
+ - Some BERT parameters are not specified in the paper (such as the number of training epochs, ...). We therefore had to make reasonable choices to determine values for these parameters. 
+    Here is how we approached this: ...................................
+
+ - According to [Ken Schutte (2023), Bad numbers in the "gzip beats BERT" paper?](https://kenschutte.com/gzip-knn-paper/), the original code uses k = 2. However, the accuracy calculation has an unexpected behaviour when the two nearest neighbours have different labels: a prediction can be counted as correct if either of the two labels matches the true label.
+
+ - The same author also points out in [part 2](https://kenschutte.com/gzip-knn-paper2/) of his blog post that some datasets contain duplicate examples or examples shared between the training and test sets. This can provoke an increase in the accuracy.
+
+## Reproducibility
+
+### How to reproduce the results
+
+1. **Requirements**
+
+Our project uses the following environment:
+
+- Docker
+- Python 3.9 (inside the Docker container).
+- PyTorch 1.13.1.
+- TorchText 0.14.1.
+- TorchData 0.5.1.
+- PyArrow 14.0.1.
+- fsspec 2023.6.0.
+- Other Python dependencies specified in the original repository's `requirements.txt` file.
+
+
+2. **Setting up the environment**
+   First, we build the Docker image. During this step, the original source code is cloned into the image, the technical adaptations described above are applied, and the two additional scripts (prepare_datasets.py and run_repro.sh) are copied into the container.
+
+    The following command is sufficient to build the image:
+
+    ```bash
+    docker build -t npc-gzip-repro .
+    ```
+    Next, we create two Docker volumes to store the datasets and the experimental results. The first volume stores the datasets, while the second stores the generated results, including the distance matrices and the score.log files.
+
+    ```bash
+    docker volume create npc-gzip-data
+    docker volume create npc-gzip-results
+    ```
+    Some datasets are loaded directly from external sources by the original code, while others need to be downloaded and prepared locally. For that, we use the sources we identified and validate the datasets before running the experiments. In particular, we check their sizes to make sure that they match the expected values and have not changed since the experiments reported in the paper were made.
+    We can perform this preparation and validation step by running:
+
+    ```bash
+    docker run --rm \
+      -e MODE=prepare \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+
+    ```
+
+
+3. **Reproducing the results**
+   - *How to run the automated scripts that produce the data, and the scripts or notebooks
+     that analyze it:*
+     Once the environment and datasets are ready, we can start reproducing the experiments reported in the paper. We first reproduce the few-shot experiments. These experiments can be launched with the following command:
+    ```bash
+    docker run --rm \
+      -e MODE=fewshot \
+      -e NUM_WORKERS=12 \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+    ```
+    For the experiments using the full training and testing sets, we preferred to run each dataset separately, since these experiments can require a significant amount of computation time and storage space.
+    For example, to reproduce the full experiment on R8, we use: 
+    ```bash
+    docker run --rm \
+      -e MODE=R8 \
+      -e NUM_WORKERS=12 \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+    ```
+
+    For the three large datasets (`DBpedia`, `SogouNews`, and `YahooAnswers`), full evaluations were run partially across multiple chunked commands using `TEST_OFFSET` and `TEST_CHUNK_SIZE` so progress could be persisted incrementally across sessions. For example, on `DBpedia`:
+    ```bash
+    docker run --rm \
+      -e MODE=DBpedia \
+      -e NUM_WORKERS=12 \
+      -e DBPEDIA_TEST_SAMPLES=500 \
+      -e TEST_CHUNK_SIZE=500 \
+      -e TEST_OFFSET=0 \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+    ```
+    ```bash
+    docker run --rm \
+      -e MODE=DBpedia \
+      -e NUM_WORKERS=12 \
+      -e DBPEDIA_TEST_SAMPLES=1000 \
+      -e TEST_CHUNK_SIZE=500 \
+      -e TEST_OFFSET=500 \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+    ```
+
+    Finally, we also kept the possibility of running the full experiments on all datasets in a single execution. This can be useful when more powerful computing resources are available:
+    ```bash
+    docker run --rm \
+      -e MODE=full \
+      -e NUM_WORKERS=12 \
+      -v npc-gzip-data:/workspace/data \
+      -v npc-gzip-results:/workspace/results \
+      npc-gzip-repro
+    ```
+    4. **Retrieving and analysing the results**
+    After the experiments have finished, the results can be copied from the Docker volume to the local machine for further analysis and archiving.
+
+    For example, to retrieve the few-shot results:
+    ```bash
+      mkdir -p results_few_shots                                                                                      
+
+      docker run --rm \
+        -v npc-gzip-results:/source:ro \
+        -v "$PWD/results_few_shots:/destination" \
+        --entrypoint bash \
+        npc-gzip-repro \
+        -lc 'cp -a /source/fewshot/. /destination/AG_NEWS/ && cp -a /source/fewshot_ood/. /destination/'
+    ```
+    To retrieve the full experiment results for R8:
+    ```bash
+    mkdir -p results/full
+
+    docker run --rm \
+      -v npc-gzip-results:/source:ro \
+      -v "$PWD/results:/destination" \
+      --entrypoint bash \
+      npc-gzip-repro \
+      -lc 'cp -a /source/full/R8 /destination/full/'
+    ```
+    Finally, we can update a CSV file to keep track of the results obtained for each dataset. For example, after retrieving the R8 results, we use:
+    ```bash
+    sudo chown -R "$USER":"$(id -gn)" results/ # In order to change the ownership of the copied files so that they can be accessed and modified by the current user
+    python3 add_full_result.py R8  # Extracts the accuracy from the R8 score.log file and adds or updates the corresponding entry in the summary CSV file.
+    ```
+    
+   - *Expected running time, and where the outputs are written.*
+
+4. **Automation (bonus)**
+   - *The GitHub Action that produces and/or analyzes the data automatically.*
+
+### Reproduced results
+
+The following sections compare our reproduced results with those reported in the paper.
+
+#### Full experiments
+
+The following table compares the accuracy obtained in our reproduction with the results reported in the original paper.
+
+| Dataset | Paper | Reproduction |
+|---|---:|---:|
+| 20News | 0.685  | **0.685** |
+| R52 | 0.896 | **0.88940810** |
+| R8 | 0.954  | **0.952** |
+| Ohsumed | 0.521 | **0.483** |
+| filipino | 0.998  | **0.945** |
+| kinnews | 0.891 | **0.891** |
+| kirnews | 0.905  | **0.906** |
+| swahili | 0.927 | **0.927** |
+
+Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences.
+
+However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper. ..........................................
+
+For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.
+
+| Dataset | Paper | Reproduction | Evaluated test samples |
+|---|---|---|---|
+| DBpedia | 0.970 | **0.929** | 1,500 |
+| SogouNews | 0.975 | **0.967**| 1,000 |
+
+The paper does not provide confidence intervals or standard deviations for these full experiments. Therefore, we cannot assess the statistical significance of the differences. Nevertheless, the close results obtained on most datasets provide evidence that the original method can be reproduced to a good extent
+
+#### Few-shot experiments
+
+The few-shot experiments were performed using five trials for each configuration. According to the paper, AG News, DBpedia and SogouNews were tested with 5, 10, 50 and 100 training examples per class.
+
+The following table presents the results obtained for AG News. The reproduction values correspond to the average accuracy across the five trials.
+
+**AG News**
+| # Shots | Paper | Reproduction |
+|---|---:|---:|
+| 5 | 0.587 +/- 0.048  | **0.569** |
+| 10 | 0.610 +/- 0.034 | **0.591** |
+| 50 | 0.699 +/- 0.017 | **0.708** |
+| 100 | 0.741 +/- 0.007 | **0.748** |
+
+The results are relatively close to those reported in the paper. The largest difference is observed with 5 shots, while the results with 50 and 100 shots are slightly higher than the reported values.
+
+**DBpedia**
+
+| # Shots | Paper | Reproduction |
+|---|---:|---:|
+| 5 | 0.622 +/- 0.022  | **0.605** |
+| 10 | 0.701 +/- 0.021 | **0.695** |
+| 50 | 0.825 +/- 0.003 | **0.818** |
+| 100 | 0.857 +/- 0.004 | **0.860** |
+
+**SogouNews**
+
+| # Shots | Paper | Reproduction |
+|---|---:|---:|
+| 5 | 0.649 +/- 0.061  | **0.640** |
+| 10 | 0.741 +/- 0.017 | **0.679** |
+| 50 | 0.833 +/- 0.007 | **0.809** |
+| 100 | 0.867 +/- 0.016 | **0.849** |
+
+AG News and DBpedia are particularly close to the original numbers, whereas SogouNews shows a slight drop across shot counts, most visibly at 10 shots.
+
+**OOD datasets (5-shot)**
+
+The paper also evaluates the method on out-of-distribution (OOD) datasets using only 5 training examples per class. These experiments were also repeated five times.
+
+| Dataset | Paper | Reproduction |
+|---|---:|---:|
+| filipino | 0.652 +/- 0.048 | **0.616** |
+| kinnews | 0.458 +/- 0.065| **0.470** |
+| kirnews | 0.541 +/- 0.056 | **0.513** |
+| swahili | 0.627 +/- 0.072| **0.630** |
+
+The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments were successfully reproduced.
+
+### Deviations and challenges
+
+ - **Dataset sources**: As mentioned earlier, some datasets were loaded locally by the original source code, without providing any external download links. We therefore had to identify the corresponding datasets online and verify them ourselves, using their names, training and testing set sizes, and number of classes as references.
+
+ - **Python and library compatibility**: The original source code does not explicitly specify the Python version to use. We selected Python 3.9 based on the compatibility requirements of the older dependencies, particularly PyTorch 1.13.1 and TorchText 0.14.1. We also encountered an issue with the AG News loader, which returns IterDataPipe objects that do not support direct indexing. We solved this by converting them into Python lists before passing them to the original code.
+
+ - **Number of trials for full experiments**: The paper does not specify how many trials were performed for the full experiments. We therefore considered repeating these experiments to investigate the possible variability in the results. [Specify here whether the reported values are from one run or the average of three runs.]
+
+ - **BERT parameters**: ***
+
+ - **Large datasets and computational limitations**: We did not perform the complete experiments on YahooAnswers, DBpedia and SogouNews, as the computational time and storage requirements were too high for our available resources. Instead, we conducted pilot experiments to measure the execution time and storage requirements, and used these measurements to estimate the cost of the full experiments. For Gzip + k-NN, we therefore considered running the experiments with the complete training sets but only a random subset of the test examples rather than processing the entire test sets(1000 test samples for SogouNews and 1500 for DBpedia). For BERT, we also did not reproduce the complete experiments on all three datasets. [ Which BERT experiments were actually completed ????]
+
+### Is the original study reproducible?
+
+*Do you confirm the original results, to what degree, and which factors explain the
+differences? Support your answer with the evidence above.*
+
+Although we were able to reproduce most of the reported results with relatively small differences, some aspects of the original study raise questions about the reliability of its results.
+
+Ken Schutte, in his two blog posts ([Part 1](https://kenschutte.com/gzip-knn-paper/) and [Part 2](https://kenschutte.com/gzip-knn-paper2/)), points out two important issues with the original study.
+
+First, the accuracy calculation in the original source code has an unexpected behaviour when the two nearest neighbours have different labels. A prediction can be counted as correct if either of the two labels matches the true label. This means that the reported accuracy may be higher than the accuracy obtained with a standard k-NN voting procedure.
+
+Second, some datasets contain duplicate examples or examples shared between the training and test sets. This can artificially increase the accuracy, especially for a method such as k-NN, which relies directly on similarities between individual examples.
+
+Apart from these issues, the paper would have benefited from providing more implementation details, particularly the exact parameters used for BERT and the other models included in the original study. This would have made the experiments easier to reproduce and the comparisons more reliable.
+
+
+Overall, we consider the original study reproducible to a good extent, since most of our results are close to those reported in the paper. However, the issues identified in the original implementation and datasets mean that reproducing the reported numbers does not necessarily confirm the reliability of the paper results.
+
+## Replication protocol
+
+*This year the replication is designed, not necessarily executed. Mainly reuse what you observed
+during the reproduction, but feel free to be "out of the box".*
+
+### Variability factors
+
+
+| Variability factor | Possible values | Why it is worth considering |
+|--------------------|-----------------|-----------------------------|
+| **Training set size** | 5, 10, 50 or 100 examples per class (few-shot), or the complete training set. | The number of training examples can directly affect the classification accuracy. |
+| **Test set size** | Complete test set, or a random sample of 1,000 or 2,000 test examples. | The complete test sets of large datasets can require too much computation time. We therefore consider using smaller test samples. |
+| **Number of neighbours (k)** | k = 1, 2 or 3 | The original source code uses k = 2. Changing this value allows us to evaluate how sensitive the results are to the number of neighbours considered. |
+| **k-NN tie-breaking strategy** | Reduce k, or randomly select one of the tied classes| Ken Schutte suggests two possible ways to handle a tie when the nearest neighbours are evenly split between different classes: reduce k until a majority is obtained, or randomly select one of the tied classes.|
+| **Dataset and domain** | In-distribution datasets (AG News, DBpedia, SogouNews, YahooAnswers, 20News, Ohsumed, R8, R52) or out-of-distribution datasets (Filipino, Kinnews, Kirnews, Swahili). | The paper claims that Gzip + k-NN performs particularly well on out-of-distribution datasets. Testing different datasets helps us assess whether this observation holds. |
+| **Number of trials** | 3, 5, or 10 trials |  Repeating experiments helps us measure the variability in results. |
+
+
+**Constraints across factors:** *document the logical constraints or interdependencies
+among variability factors (if any).*
+- If k = 1, the tie-breaking strategy is not applicable, since there cannot be a tie between multiple neighbours.
+
+ - If k = 2 or k = 3, a tie-breaking strategy must be selected.
+
+### Feature model of the replication
+
+*The feature model in UVL (made with UVL Studio, as in lab session #3): link to the `.uvl`
+file of your repository, a picture of the diagram, and the number of valid configurations.*
+
+### Hypotheses and expected results
+
+*One hypothesis per variation: what you expect, and the limit of deviation that would
+indicate some fragility of the original findings.*
+
+| Variation | Hypothesis | Expected result | Deviation indicating fragility |
+|-----------|------------|-----------------|--------------------------------|
+| Training set size               | More training examples should generally improve accuracy.                               | Accuracy increases as the number of examples per class increases.                             | Accuracy decreases significantly when more examples are used.                                   |
+| Test set size                   | A random test sample should provide an accuracy close to that of the complete test set. | Results from 1,000 and 2,000 examples should remain relatively close to the full-test result. | Big differences                                                   |
+| Number of neighbours (k)        | Classification accuracy may depend on the number of neighbours.                         | Results for k = 2, 2 and 5 should remain broadly comparable.                                  | Big differences                                                  |
+| k-NN tie-breaking strategy      | Different tie-breaking strategies may affect classification accuracy.                   | The two strategies should produce relatively close results.                                   | Big differences |
+| Dataset and domain              | Gzip + k-NN should perform well on both in-distribution and OOD datasets.               | Results should remain close to those reported in the paper, particularly the advantage on OOD datasets.     | The reported OOD advantage disappears                          |
+| Number of trials          |   Running more trials should give a more reliable estimation of accuracies       |   Mean accuracy should stabilize between 3, 5, and 10 trials  | Mean accuracy shifts noticeably when increasing the number of trials
+
+
+### Replication executed (optional)
+
+*If you ran a small replication: instructions to execute it, presentation and analysis of
+the results, and whether it confirms the results and conclusions of the original study.*
+
+## Conclusion
+
+- *Recap your findings on reproducibility and on the replication protocol.*
+- *Discuss the limitations of your work, and what should be done next.*
+
+## AI usage statement
+
+*Steps 1 and 2 are AI-free. From Step 3 on, declare each usage.*
+
+| Tool and model | Used for | What you checked |
+|----------------|----------|------------------|
+| *...*          | *...*    | *...*            |
+
+
+
