@@ -176,12 +176,12 @@ Our project uses the following environment:
     ```bash
       mkdir -p results_few_shots                                                                                      
 
-      docker run --rm \
+     docker run --rm \
         -v npc-gzip-results:/source:ro \
         -v "$PWD/results_few_shots:/destination" \
         --entrypoint bash \
         npc-gzip-repro \
-        -lc 'cp -a /source/fewshot/. /destination/AG_NEWS/ && cp -a /source/fewshot_ood/. /destination/'
+        -c 'cp -a /source/fewshot/. /destination/fewshot/ 2>/dev/null || true; cp -a /source/fewshot_ood/. /destination/fewshot_ood/ 2>/dev/null || true'
     ```
     To retrieve the full experiment results for R8:
     ```bash
@@ -216,7 +216,7 @@ The following table compares the accuracy obtained in our reproduction with the 
 | Dataset | Paper | Reproduction |
 |---|---:|---:|
 | 20News | 0.685  | **0.685** |
-| R52 | 0.896 | **0.88940810** |
+| R52 | 0.896 | **0.889** |
 | R8 | 0.954  | **0.952** |
 | Ohsumed | 0.521 | **0.483** |
 | filipino | 0.998  | **0.945** |
@@ -224,9 +224,7 @@ The following table compares the accuracy obtained in our reproduction with the 
 | kirnews | 0.905  | **0.906** |
 | swahili | 0.927 | **0.927** |
 
-Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences.
-
-However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper. ..........................................
+Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences. However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper.
 
 For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.
 
@@ -235,13 +233,13 @@ For the large datasets, we evaluated partial test subsets due to their large siz
 | DBpedia | 0.970 | **0.929** | 1,500 |
 | SogouNews | 0.975 | **0.967**| 1,000 |
 
-The paper does not provide confidence intervals or standard deviations for these full experiments. Therefore, we cannot assess the statistical significance of the differences. Nevertheless, the close results obtained on most datasets provide evidence that the original method can be reproduced to a good extent
+The paper does not provide confidence intervals or standard deviations for these full experiments. Therefore, we cannot assess the statistical significance of the differences. Nevertheless, the close results obtained on most datasets provide evidence that the original method can be reproduced to a good extent. It is also worth noting that the paper does not specify whether the results on the full training sets were averaged over multiple trials. Due to time constraints, we ran only a single trial for each dataset.
 
 #### Few-shot experiments
 
 The few-shot experiments were performed using five trials for each configuration. According to the paper, AG News, DBpedia and SogouNews were tested with 5, 10, 50 and 100 training examples per class.
 
-The following table presents the results obtained for AG News. The reproduction values correspond to the average accuracy across the five trials.
+The following tables presents the results obtained on in-distribution datasets. The reproduction values correspond to the average accuracy across the five trials.
 
 **AG News**
 | # Shots | Paper | Reproduction |
@@ -250,8 +248,6 @@ The following table presents the results obtained for AG News. The reproduction 
 | 10 | 0.610 +/- 0.034 | **0.591** |
 | 50 | 0.699 +/- 0.017 | **0.708** |
 | 100 | 0.741 +/- 0.007 | **0.748** |
-
-The results are relatively close to those reported in the paper. The largest difference is observed with 5 shots, while the results with 50 and 100 shots are slightly higher than the reported values.
 
 **DBpedia**
 
@@ -328,9 +324,8 @@ during the reproduction, but feel free to be "out of the box".*
 |--------------------|-----------------|-----------------------------|
 | **Training set size** | 5, 10, 50 or 100 examples per class (few-shot), or the complete training set. | The number of training examples can directly affect the classification accuracy. |
 | **Test set size** | Complete test set, or a random sample of 1,000 or 2,000 test examples. | The complete test sets of large datasets can require too much computation time. We therefore consider using smaller test samples. |
-| **Number of neighbours (k)** | k = 1, 2 or 3 | The original source code uses k = 2. Changing this value allows us to evaluate how sensitive the results are to the number of neighbours considered. |
+| **Number of neighbours (k)** | k = 1, 2, 3 or 4 | The original source code uses k = 2. Changing this value allows us to evaluate how sensitive the results are to the number of neighbours considered. |
 | **k-NN tie-breaking strategy** | Reduce k, or randomly select one of the tied classes| Ken Schutte suggests two possible ways to handle a tie when the nearest neighbours are evenly split between different classes: reduce k until a majority is obtained, or randomly select one of the tied classes.|
-| **Dataset and domain** | In-distribution datasets (AG News, DBpedia, SogouNews, YahooAnswers, 20News, Ohsumed, R8, R52) or out-of-distribution datasets (Filipino, Kinnews, Kirnews, Swahili). | The paper claims that Gzip + k-NN performs particularly well on out-of-distribution datasets. Testing different datasets helps us assess whether this observation holds. |
 | **Number of trials** | 3, 5, or 10 trials |  Repeating experiments helps us measure the variability in results. |
 
 
@@ -338,12 +333,15 @@ during the reproduction, but feel free to be "out of the box".*
 among variability factors (if any).*
 - If k = 1, the tie-breaking strategy is not applicable, since there cannot be a tie between multiple neighbours.
 
- - If k = 2 or k = 3, a tie-breaking strategy must be selected.
+ - If k = 2 or k = 4, a tie-breaking strategy must be selected.
 
 ### Feature model of the replication
 
-*The feature model in UVL (made with UVL Studio, as in lab session #3): link to the `.uvl`
-file of your repository, a picture of the diagram, and the number of valid configurations.*
+<img src="./feature-diagram.svg" alt="Feature model of the replication" width="1700">
+
+[Corresponding UVL](./feature-diagram.svg)
+
+Number of valid configurations : `540`
 
 ### Hypotheses and expected results
 
@@ -354,9 +352,8 @@ indicate some fragility of the original findings.*
 |-----------|------------|-----------------|--------------------------------|
 | Training set size               | More training examples should generally improve accuracy.                               | Accuracy increases as the number of examples per class increases.                             | Accuracy decreases significantly when more examples are used.                                   |
 | Test set size                   | A random test sample should provide an accuracy close to that of the complete test set. | Results from 1,000 and 2,000 examples should remain relatively close to the full-test result. | Big differences                                                   |
-| Number of neighbours (k)        | Classification accuracy may depend on the number of neighbours.                         | Results for k = 2, 2 and 5 should remain broadly comparable.                                  | Big differences                                                  |
+| Number of neighbours (k)        | Classification accuracy may depend on the number of neighbours.                         | Results for k = 2, 3 and 4 should remain broadly comparable.                                  | Big differences                                                  |
 | k-NN tie-breaking strategy      | Different tie-breaking strategies may affect classification accuracy.                   | The two strategies should produce relatively close results.                                   | Big differences |
-| Dataset and domain              | Gzip + k-NN should perform well on both in-distribution and OOD datasets.               | Results should remain close to those reported in the paper, particularly the advantage on OOD datasets.     | The reported OOD advantage disappears                          |
 | Number of trials          |   Running more trials should give a more reliable estimation of accuracies       |   Mean accuracy should stabilize between 3, 5, and 10 trials  | Mean accuracy shifts noticeably when increasing the number of trials
 
 

@@ -1,0 +1,42 @@
+
+features
+    Replication
+        mandatory
+            TrainingSetSize
+                alternative
+                    FiveSamplesPerClass
+                    TenExamplesPerClass
+                    FiftyExamplesPerClass
+                    OneHundredExamplesPerClass
+                    CompleteTrainingSet
+
+            TestSetSize
+                alternative
+                    CompleteTestSet
+                    RandomSample1000
+                    RandomSample2000
+
+            NumberOfNeighbours
+                alternative
+                    K1
+                    K2
+                    K3
+                    K4
+
+            TieBreakingStrategy
+                optional
+  
+                    ReduceK
+                    RandomlySelectTiedClass
+
+
+
+            NumberOfTrials
+                alternative
+                    ThreeTrials
+                    FiveTrials
+                    TenTrials
+
+constraints
+    K1 => !TieBreakingStrategy
+    (K2 | K4) => TieBreakingStrategy
