@@ -1,4 +1,3 @@
-
 features
     Replication
         mandatory
@@ -23,19 +22,29 @@ features
                     K3
                     K4
 
-            TieBreakingStrategy
-                optional
-  
-                    ReduceK
-                    RandomlySelectTiedClass
-
-
-
             NumberOfTrials
                 alternative
                     ThreeTrials
                     FiveTrials
                     TenTrials
+
+            DatasetTypes
+                alternative
+                    InDistribution
+                    OutOfDistribution
+
+            Compressor
+                alternative
+                    Gzip
+                    bz2
+                    lzma
+                    zstd
+
+        optional
+            TieBreakingStrategy
+                alternative
+                    ReduceK
+                    RandomlySelectTiedClass
 
 constraints
     K1 => !TieBreakingStrategy

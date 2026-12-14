@@ -278,6 +278,9 @@ run_all_full() {
     run_full "kirnews" "$DATA_DIR"
     run_full "swahili" "$DATA_DIR"
     run_full "filipino" "$DATA_DIR/filipino"
+    run_large_full_chunked "DBpedia" "$DATA_DIR/hf_custom/DBpedia"
+    run_large_full_chunked "SogouNews" "$DATA_DIR/hf_custom/SogouNews"
+    run_large_full_chunked "YahooAnswers" "$DATA_DIR/hf_custom/YahooAnswers"
 }
 
 run_all_ood_fewshot() {
@@ -353,19 +356,19 @@ case "$MODE" in
         prepare_datasets
         run_full "R52" "$DATA_DIR/R52"
         ;;
-    kinnews)
+    Kinnews)
         prepare_datasets
         run_full "kinnews" "$DATA_DIR"
         ;;
-    kirnews)
+    Kirnews)
         prepare_datasets
         run_full "kirnews" "$DATA_DIR"
         ;;
-    swahili)
+    Swahili)
         prepare_datasets
         run_full "swahili" "$DATA_DIR"
         ;;
-    filipino)
+    Filipino)
         prepare_datasets
         run_full "filipino" "$DATA_DIR/filipino"
         ;;
