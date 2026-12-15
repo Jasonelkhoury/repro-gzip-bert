@@ -213,20 +213,25 @@ The following sections compare our reproduced results with those reported in the
 
 The following table compares the accuracy obtained in our reproduction with the results reported in the original paper.
 **Ajout de 2 colonnes pour BERT**
-| Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) | 
-|---|---:|---:|
-| 20News | 0.685 | **0.685** | 
-| R52 | 0.896 | **0.889** | 
-| R8 | 0.954 | **0.952** |  
-| Ohsumed | 0.521 | **0.483** | 
-| filipino | 0.998 | **0.945** | 
-| kinnews | 0.891 | **0.891**  | 
-| kirnews | 0.905 | **0.906**  | 
-| swahili | 0.927 | **0.927**  | 
+| Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) | 
+|---|---:|---:|---:|---:|
+| 20News | 0.685 | **0.685** | 0.868 | **0.739** | 
+| AGNews | 0.937 | **0.937** | 0.944 | **PAS FAIT** | 
+| R52 | 0.896 | **0.889** | 0.960 | **0.813** | 
+| R8 | 0.954 | **0.952** |  0.982 | **0.975** | 
+| Ohsumed | 0.521 | **0.483** | 0.741 | **0.299** | 
+| filipino | 0.998 | **0.945** | 0.979 | **0.997** | 
+| kinnews | 0.891 | **0.891**  | 0.838 | **0.818** | 
+| kirnews | 0.905 | **0.906**  | 0.879 | **0.752** | 
+| swahili | 0.927 | **0.927**  | 0.897 | **0.902** | 
 
-Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences. However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper.
+**For Gzip+k-NN** : Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences. However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper.
 
-For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.   
+**For BERT** : .................................................
+
+
+For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.  
+
 **POUR BERT ???**
 
 | Dataset | Gzip+k-NN | Reproduction | Evaluated test samples |
@@ -245,7 +250,7 @@ The few-shot experiments were performed using five trials for each configuration
 The following tables presents the results obtained on in-distribution datasets. The reproduction values correspond to the average accuracy across the five trials.
 
 **AG News**
-| # Shots | Gzip+k-NN  | Reproduction |  BERT | Reproduction |
+| # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
 | 5 | 0.587 +/- 0.048  | **0.569** | | | |
 | 10 | 0.610 +/- 0.034 | **0.591** | | | |
@@ -254,36 +259,41 @@ The following tables presents the results obtained on in-distribution datasets. 
 
 **DBpedia**
 
-| # Shots | Paper | Reproduction |
-|---|---:|---:|
-| 5 | 0.622 +/- 0.022  | **0.605** |
-| 10 | 0.701 +/- 0.021 | **0.695** |
-| 50 | 0.825 +/- 0.003 | **0.818** |
-| 100 | 0.857 +/- 0.004 | **0.860** |
+| # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
+|---|---:|---:|---:|---:|
+| 5 | 0.622 +/- 0.022  | **0.605** | 0.964 +/- 0.041  | **0.288** |
+| 10 | 0.701 +/- 0.021 | **0.695** | 0.979 +/- 0.007  | **0.608** |
+| 50 | 0.825 +/- 0.003 | **0.818** | 0.986 +/- 0.002  | **0.987** |
+| 100 | 0.857 +/- 0.004 | **0.860** | 0.987 +/- 0.001  | **0.989** |
 
 **SogouNews**
 
-| # Shots | Paper | Reproduction |
-|---|---:|---:|
-| 5 | 0.649 +/- 0.061  | **0.640** |
-| 10 | 0.741 +/- 0.017 | **0.679** |
-| 50 | 0.833 +/- 0.007 | **0.809** |
-| 100 | 0.867 +/- 0.016 | **0.849** |
+| # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
+|---|---:|---:|---:|---:|
+| 5 | 0.649 +/- 0.061  | **0.640** | 0.221 +/- 0.041  | **0.279** |
+| 10 | 0.741 +/- 0.017 | **0.679** | 0.226 +/- 0.060 | **0.328** |
+| 50 | 0.833 +/- 0.007 | **0.809** | 0.392 +/- 0.276 | **0.501** |
+| 100 | 0.867 +/- 0.016 | **0.849** | 0.679 +/- 0.016 | **0.653** |
 
-AG News and DBpedia are particularly close to the original numbers, whereas SogouNews shows a slight drop across shot counts, most visibly at 10 shots.
+**For Gzip+k-NN** the results on AG News and DBpedia are particularly close to the original numbers, whereas SogouNews shows a slight drop across shot counts, most visibly at 10 shots.
+
+**POUR BERT ??**
 
 **OOD datasets (5-shot)**
 
 The paper also evaluates the method on out-of-distribution (OOD) datasets using only 5 training examples per class. These experiments were also repeated five times.
-**POUR BERT ??**
-| Dataset | Paper | Reproduction |
-|---|---:|---:|
-| filipino | 0.652 +/- 0.048 | **0.616** |
-| kinnews | 0.458 +/- 0.065| **0.470** |
-| kirnews | 0.541 +/- 0.056 | **0.513** |
-| swahili | 0.627 +/- 0.072| **0.630** |
 
-The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments were successfully reproduced.
+| Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
+|---|---:|---:|---:|---:|
+| filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 | **pas fait** |
+| kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | **pas fait** |
+| kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | **pas fait** |
+| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **pas fait** |
+
+**For Gzip+k-NN** : The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments on Gzip+k-NN were successfully reproduced.
+
+**POUR BERT ??**
+
 
 ### Deviations and challenges
 
@@ -317,9 +327,6 @@ Overall, we consider the original study reproducible to a good extent, since mos
 
 ## Replication protocol
 
-*This year the replication is designed, not necessarily executed. Mainly reuse what you observed
-during the reproduction, but feel free to be "out of the box".*
-
 ### Variability factors
 
 
@@ -329,7 +336,7 @@ during the reproduction, but feel free to be "out of the box".*
 | **Test set size** | Complete test set, or a random sample of 1,000 or 2,000 test examples. | The complete test sets of large datasets can require too much computation time. We therefore consider using smaller test samples. |
 | **Number of neighbours (k)** | k = 1, 2, 3 or 4 | The original source code uses k = 2. Changing this value allows us to evaluate how sensitive the results are to the number of neighbours considered. |
 | **k-NN tie-breaking strategy** | Reduce k, or randomly select one of the tied classes| Ken Schutte suggests two possible ways to handle a tie when the nearest neighbours are evenly split between different classes: reduce k until a majority is obtained, or randomly select one of the tied classes.|
-| **Number of trials** | 3, 5, or 10 trials |  Repeating experiments helps us measure the variability in results. |
+| **Number of trials** | 3, 5, or 10 trials |  Repeating experiments helps us measure the variability in results, especially in the few-shots experimentations |
 | **Datasets types** | In-distribution or out of ditribution datasets | Training models such as BERT is usually more challenging on out-of-distribution datasets, whereas Gzip+k-NN performs better on them according to the paper.|
 | **Compressor** | Other compressor than Gzip, such as bz2, lzma or zstd|According to the paper, gzip outperformed these other parameters on three datasets|
 
@@ -358,7 +365,7 @@ indicate some fragility of the original findings.*
 | Test set size                   | A random test sample should provide an accuracy close to that of the complete test set. | Results from 1,000 and 2,000 examples should remain relatively close to the full-test result. | Big differences                                                   |
 | Number of neighbours (k)        | Classification accuracy may depend on the number of neighbours.                         | Results for k = 2, 3 and 4 should remain broadly comparable.                                  | Big differences                                                  |
 | k-NN tie-breaking strategy      | Different tie-breaking strategies may affect classification accuracy.                   | The two strategies should produce relatively close results.                                   | Big differences |
-| Number of trials          |   Running more trials should give a more reliable estimation of accuracies       |   Mean accuracy should stabilize between 3, 5, and 10 trials  | Mean accuracy shifts noticeably when increasing the number of trials
+| Number of trials          |   Running more trials should give a more reliable estimation of accuracies, especially for few-shots experimentations       |   Mean accuracy should stabilize between 3, 5, and 10 trials  | Mean accuracy shifts noticeably when increasing the number of trials
 |   Dataset types       |   Gzip+k-NN should remain strong on out-of-distribution datasets comparatively to BERT    |   Higher accuracy for Gzip+k-NN on out-of-distribution datasets compared with BERT  | Gzip+k-NN  loses its advantage on out-of-distribution over BERT|
   Compressor     |    Switching to alternative compressors may alter classification accuracy   | Results across alternative compressors remain close to the paper's findings    | Gzip+k-NN  loses its advantage  |
 
