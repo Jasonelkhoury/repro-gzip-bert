@@ -136,7 +136,7 @@ Our project uses the following environment:
       npc-gzip-repro
     ```
 
-    For the three large datasets (`DBpedia`, `SogouNews`, and `YahooAnswers`), full evaluations were run partially across multiple chunked commands using `TEST_OFFSET` and `TEST_CHUNK_SIZE` so progress could be persisted incrementally across sessions. For example, on `DBpedia`:
+    For the three large datasets (`DBpedia`, `SogouNews`, and `YahooAnswers`), evaluations were run partially across multiple chunked commands using `TEST_OFFSET` and `TEST_CHUNK_SIZE` so progress could be persisted incrementally across sessions. For example, on `DBpedia`:
     ```bash
     docker run --rm \
       -e MODE=DBpedia \
@@ -216,7 +216,7 @@ The following table compares the accuracy obtained in our reproduction with the 
 | Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) | 
 |---|---:|---:|---:|---:|
 | 20News | 0.685 | **0.685** | 0.868 | **0.739** | 
-| AGNews | 0.937 | **0.937** | 0.944 | **PAS FAIT** | 
+| AGNews | 0.937 | **0.937** | 0.944 | **0.947** | 
 | R52 | 0.896 | **0.889** | 0.960 | **0.813** | 
 | R8 | 0.954 | **0.952** |  0.982 | **0.975** | 
 | Ohsumed | 0.521 | **0.483** | 0.741 | **0.299** | 
