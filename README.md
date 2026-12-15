@@ -1,3 +1,4 @@
+
 #  Reproduction of Text Classification with Gzip
 
 *Jason EL KHOURY and Tho Huy HOANG*
@@ -50,7 +51,7 @@ At first, this result seems quite impressive, since Gzip is a compression algori
     | SogouNews |  [Hugging Face/SogouNews](https://huggingface.co/datasets/community-datasets/sogou_news) | 
     | YahooAnswers |  [Hugging Face/YahooAnswers](https://huggingface.co/datasets/community-datasets/yahoo_answers_topics) | 
 
-- **Methods and algorithms:** We used the Gzip + k-NN implementation provided by the authors. For BERT, we used the original implementation of the version used in the paper [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased)
+- **Methods and algorithms:** We used the Gzip + k-NN implementation provided by the authors. For BERT, we used the original implementation of the version used in the paper : [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased)
 
 - **Material resources:** Each of us had access to a computer with a 14-core processor. This allowed us to speed up the Gzip experiments by using 12 processes instead of the 6 used in the original source code.
 
@@ -61,8 +62,27 @@ At first, this result seems quite impressive, since Gzip is a compression algori
 
  - The few-shot experiments rely on randomly selected training examples. As a result, different trials can produce different results depending on which examples are selected.
 
- - Some BERT parameters are not specified in the paper (such as the number of training epochs, ...). We therefore had to make reasonable choices to determine values for these parameters. 
-    Here is how we approached this: **À REMPLIR**
+ - Some BERT parameters are not specified in the paper. It is stated that they are determined by using grid search We therefore had to make reasonable choices to determine values for these parameters. 
+    Here is how we approached this: 
+    + First, we have to identify and categorize the parameters : 
+    a .  Parameters of BERT listed in this site:  [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased)
+    b . Preprocessing paramter : max padding length
+    c . Training parameters : learning rate, number of epochs, batch size, optimizer
+    
+    + Next, we have to identify which parameters are specified in the paper and which are not :
+    a . Parameters of BERT:  These parameters are not specified at all
+    b . Preprocessing parameter : This was also not specified in the paper
+    c . Training parameters : Some of the parameters are identified but we don't know these parameters were used for full-shot experiments or few-shot experiments :
+        - For English datasets and SogouNews: batch size = 128, learning rate = 2e−5 
+        - For the rest (Kinnews, Kirnews, Swahili and DengueFilipino) : batch size = 16, learning rate = 2e−5, number of epochs  = 5
+       
+    + Then, for the parameters that are, we have to make choices :
+    a. Parameters of BERT : We assume that default parameters of [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased) are used in the paper
+    b. Preprocessing parameter : For full-shot experiments we put max padding length = 128 and for few-shots experiments we increase it to 256. Initally we wanted to put max padding length = 512 but the GPU was out of memory when we did that so we had to decrease the paramter. (execptions for this rule : for full-shot DBpedia and few-shot AG_News we were able to put max padding length = 512).
+    c. Training parameters : 
+	    - For full-shot experiments we use the ones indicated in the paper. However, for English datasets and SogouNews, we uses number of epochs = 3 (AG_News) or 5
+	    - For few-shot experiments first we used the same ones as full-shot experiments. However, the results that we got was much worse than the results on the paper. Because of that, we have tried to perform a grid search on Kirnews with 5-shot in order to find the opimal parameters. Although that the grid search was interupted due to the exhaustive time needed, we found out that by increasing number of epochs and reducing the batch size, we can improve the acccuracies. In the end, we have chosen for Kinnews, Kirnews, Swahili and DengueFilipino : batch size = 8, learning rate = 1.9e-05, number of epochs  = 20, for AG_News : batch size = 128 learning rate = 2e-05, number of epochs  = 10 and for DBpedia and SogouNews : batch size = 16 learning rate = 2e-05, number of epochs  = 7
+    
 
  - According to [Ken Schutte (2023), Bad numbers in the "gzip beats BERT" paper?](https://kenschutte.com/gzip-knn-paper/), the original code uses k = 2. However, the accuracy calculation has an unexpected behaviour when the two nearest neighbours have different labels: a prediction can be counted as correct if either of the two labels matches the true label.
 
@@ -71,6 +91,8 @@ At first, this result seems quite impressive, since Gzip is a compression algori
 ## Reproducibility
 
 ### How to reproduce the results
+
+#### **Gzip**
 
 1. **Requirements**
 
@@ -205,6 +227,23 @@ Our project uses the following environment:
 4. **Automation (bonus)**
    - *The GitHub Action that produces and/or analyzes the data automatically.*
 
+#### **BERT**
+1. **Requirements**
+
+
+Because BERT architecture consist of Tranformer blocks, it its best to train BERT models on GPUs. Therefore, we did our experiments on Kaggle Notebook which allowed us to allocate their GPU power. The requirements of the environment is noted inside the Notebook
+
+Before running the notebook, make sure that the notebook is connected to the Internet by clicking Settings -> Turn on Internet and also that it is using GPU by cliking Settings -> Accelerator -> GPU T4 x2.
+
+
+2. **Running the noteboook**
+
+First, execute all the blocks inside the "Prémiminaire" part. Then, execute the blocks inside the "Choisir l'un des datasets" to be able to load different dataset. Inside the "Entrainer et évaluer les datasets" section, first run the block contains the function load_dataset_and_labels_full_training(name_dataset) and then run the block with training_evaluate_and_logging_answers()
+
+Once completed all the task above, we can perform different experiments on datasets inside 2 sub-sections "Full-shot" and "Few-shot" inside the "Entrainer et évaluer les datasets" section
+
+
+
 ### Reproduced results
 
 The following sections compare our reproduced results with those reported in the paper.
@@ -227,7 +266,7 @@ The following table compares the accuracy obtained in our reproduction with the 
 
 **For Gzip+k-NN** : Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences. However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper.
 
-**For BERT** : .................................................
+**For BERT** : The results of our reproduction was somewhat close to the original paper. However there are some datasets that show differences like 20News, Ohsumd, R52, Kirnews, Swahili (often our results are lower). In our opinion, the reasons for these differences is that the parameters necessary for BERT experiments are not fully indicated and that the researchers have used grid search to find optimal parameters
 
 
 For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.  
@@ -241,6 +280,7 @@ For the large datasets, we evaluated partial test subsets due to their large siz
 | YahooAnswers | 0.638 | **0.594**| 1,000 |0.768||
 
 
+
 The paper does not provide confidence intervals or standard deviations for these full experiments. Therefore, we cannot assess the statistical significance of the differences. Nevertheless, the close results obtained on most datasets provide evidence that the original method can be reproduced to a good extent. It is also worth noting that the paper does not specify whether the results on the full training sets were averaged over multiple trials. Due to time constraints, we ran only a single trial for each dataset.
 
 #### Few-shot experiments
@@ -252,10 +292,10 @@ The following tables presents the results obtained on in-distribution datasets. 
 **AG News**
 | # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
-| 5 | 0.587 +/- 0.048  | **0.569** | 0.803 +/- 0.026| **0.556** |
-| 10 | 0.610 +/- 0.034 | **0.591** | 0.819 +/- 0.019| **0.683**| 
-| 50 | 0.699 +/- 0.017 | **0.708** | 0.869 +/- 0.005 | **0.865**| 
-| 100 | 0.741 +/- 0.007 | **0.748** | 0.875 +/- 0.005 | **0.876**| 
+| 5 | 0.587 +/- 0.048  | **0.569** | | | |
+| 10 | 0.610 +/- 0.034 | **0.591** | | | |
+| 50 | 0.699 +/- 0.017 | **0.708** | | | |
+| 100 | 0.741 +/- 0.007 | **0.748** | | | |
 
 **DBpedia**
 
@@ -285,10 +325,10 @@ The paper also evaluates the method on out-of-distribution (OOD) datasets using 
 
 | Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
-| filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 | **0.257** |
-| kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | **0.169** |
-| kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | **0.205** |
-| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **0.285** |
+| filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 | **pas fait** |
+| kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | **pas fait** |
+| kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | **pas fait** |
+| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **pas fait** |
 
 **For Gzip+k-NN** : The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments on Gzip+k-NN were successfully reproduced.
 
@@ -329,7 +369,7 @@ Overall, we consider the original study reproducible to a good extent, since mos
 
 ### Variability factors
 
-
+Gzip+kNN
 | Variability factor | Possible values | Why it is worth considering |
 |--------------------|-----------------|-----------------------------|
 | **Training set size** | 5, 10, 50 or 100 examples per class (few-shot), or the complete training set. | The number of training examples can directly affect the classification accuracy. |
@@ -339,12 +379,25 @@ Overall, we consider the original study reproducible to a good extent, since mos
 | **Number of trials** | 3, 5, or 10 trials |  Repeating experiments helps us measure the variability in results, especially in the few-shots experimentations |
 | **Datasets types** | In-distribution or out of ditribution datasets | Training models such as BERT is usually more challenging on out-of-distribution datasets, whereas Gzip+k-NN performs better on them according to the paper.|
 | **Compressor** | Other compressor than Gzip, such as bz2, lzma or zstd|According to the paper, gzip outperformed these other parameters on three datasets|
-
-
 **Constraints across factors:** 
 - If k = 1, the tie-breaking strategy is not applicable, since there cannot be a tie between multiple neighbours.
 
  - If k = 2 or k = 4, a tie-breaking strategy must be selected.
+
+BERT
+| Variability factor | Possible values | Why it is worth considering |
+|--------------------|-----------------|-----------------------------|
+| **Training set size** | 5, 10, 50 or 100 examples per class (few-shot), or the complete training set. | The number of training examples can directly affect the classification accuracy. |
+| **Test set size** | Complete test set, or a random sample of 1,000 or 2,000 test examples. | The complete test sets of large datasets can require too much computation time. We therefore consider using smaller test samples. |
+| **Optimizer** | Adam,  AdamW, SGD| Optimizer can directly affect the accuracy |
+| **Batch size** |8,16,32,64,128| Small batch size helps us have high tesing accuracy but it could lead to overfitting and long training time. meanwhile large batch size reduce training time and generalize training but could cause underfitting |
+| **Number of epochs** | 5, 10 ,15 ,20| Large number of epochs could lead to higher accuracy but time-consuming|
+| **Learning rate** | 1e-6 - 2e-5|  Large learning rate means faster training but the model could miss the optimal point. Meanwhile|
+| **Datasets types** | In-distribution or out of ditribution datasets | Training models such as BERT is usually more challenging on out-of-distribution datasets, whereas Gzip+k-NN performs better on them according to the paper.|
+
+
+
+
 
 ### Feature model of the replication
 
