@@ -234,11 +234,11 @@ For the large datasets, we evaluated partial test subsets due to their large siz
 
 **POUR BERT ???**
 
-| Dataset | Gzip+k-NN | Reproduction | Evaluated test samples |
-|---|---|---|---|
-| DBpedia | 0.970 | **0.929** | 1,500 |
-| SogouNews | 0.975 | **0.967**| 1,000 |
-| YahooAnswers | 0.638 | **0.594**| 1,000 |
+| Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) | Evaluated test samples | BERT | BERT (FULL Reproduction) | 
+|---|---|---|---|---|---|
+| DBpedia | 0.970 | **0.929** | 1,500 |0.992|0.993|
+| SogouNews | 0.975 | **0.967**| 1,000 |0.952||
+| YahooAnswers | 0.638 | **0.594**| 1,000 |0.768||
 
 
 The paper does not provide confidence intervals or standard deviations for these full experiments. Therefore, we cannot assess the statistical significance of the differences. Nevertheless, the close results obtained on most datasets provide evidence that the original method can be reproduced to a good extent. It is also worth noting that the paper does not specify whether the results on the full training sets were averaged over multiple trials. Due to time constraints, we ran only a single trial for each dataset.
@@ -252,10 +252,10 @@ The following tables presents the results obtained on in-distribution datasets. 
 **AG News**
 | # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
-| 5 | 0.587 +/- 0.048  | **0.569** | | | |
-| 10 | 0.610 +/- 0.034 | **0.591** | | | |
-| 50 | 0.699 +/- 0.017 | **0.708** | | | |
-| 100 | 0.741 +/- 0.007 | **0.748** | | | |
+| 5 | 0.587 +/- 0.048  | **0.569** | 0.803 +/- 0.026| **0.556** |
+| 10 | 0.610 +/- 0.034 | **0.591** | 0.819 +/- 0.019| **0.683**| 
+| 50 | 0.699 +/- 0.017 | **0.708** | 0.869 +/- 0.005 | **0.865**| 
+| 100 | 0.741 +/- 0.007 | **0.748** | 0.875 +/- 0.005 | **0.876**| 
 
 **DBpedia**
 
