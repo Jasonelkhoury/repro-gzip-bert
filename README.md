@@ -236,6 +236,7 @@ Because BERT architecture consist of Tranformer blocks, it its best to train BER
 Before running the notebook, make sure that the notebook is connected to the Internet by clicking Settings -> Turn on Internet and also that it is using GPU by cliking Settings -> Accelerator -> GPU T4 x2.
 
 Note that the environment we use for our execution is as followed : 
+```
 ==================================================
 ENVIRONMENT INFORMATION
 ==================================================
@@ -261,7 +262,7 @@ CUDA available  : True
 CUDA version    : 13.0
 GPU             : Tesla T4
 GPU count       : 2
-
+```
 
 2. **Running the noteboook**
 
