@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# arrête immédiatement le script en cas d'erreur
+# Stops immediately the script in case of error
 set -Eeuo pipefail
 
 DATA_DIR="${DATA_DIR:-/workspace/data}"
@@ -47,13 +47,13 @@ run_full() {
 
     mkdir -p "$output_dir"
 
-    # Ne pas mélanger des matrices d'une ancienne exécution avec les nouvelles.
-    # Le code original ne stocke pas de manifeste permettant de les distinguer.
+    # Do not mix matrixes of old executions whith new ones
+    # The code does not generate a manifest that helps to differentiate them
     if [[ -d "$distance_dir" ]] && \
        find "$distance_dir" -maxdepth 1 -type f -name '*.npy' -print -quit | grep -q .; then
-        echo "ERROR: des matrices existent déjà dans:"
+        echo "ERROR: matrixes already exists:"
         echo "  $distance_dir"
-        echo "Utilise un nouveau RESULTS_DIR ou supprime explicitement cet ancien dossier."
+        echo "Use new  RESULTS_DIR or delete explicitely this old folder"
         return 1
     fi
 
@@ -62,7 +62,7 @@ run_full() {
     echo "FULL DATASET: $dataset"
     echo "=========================================="
 
-    # 1. Calcul et enregistrement des distances.
+    # 1. Calculate and save matrixes 
     python -u main_text.py \
         --dataset "$dataset" \
         --data_dir "$data_dir" \
@@ -75,7 +75,7 @@ run_full() {
         --output_dir "$output_dir" \
         2>&1 | tee "$output_dir/distance.log"
 
-    # 2. Calcul de l'accuracy depuis les matrices enregistrées.
+    # 2. Calculate accuracy using matrixes saved
     python -u main_text.py \
         --dataset "$dataset" \
         --data_dir "$data_dir" \
@@ -98,7 +98,7 @@ get_large_test_samples() {
         DBpedia)      echo "$DBPEDIA_TEST_SAMPLES" ;;
         SogouNews)    echo "$SOGOU_TEST_SAMPLES" ;;
         YahooAnswers) echo "$YAHOO_TEST_SAMPLES" ;;
-        *) echo "Dataset large inconnu : $1" >&2; return 1 ;;
+        *) echo "Large dataset unrecognized : $1" >&2; return 1 ;;
     esac
 }
 
@@ -107,7 +107,7 @@ get_large_class_num() {
         DBpedia)      echo "14" ;;
         SogouNews)    echo "5" ;;
         YahooAnswers) echo "10" ;;
-        *) echo "Dataset large inconnu : $1" >&2; return 1 ;;
+        *) echo "Large dataset unrecognized : $1" >&2; return 1 ;;
     esac
 }
 
@@ -139,7 +139,7 @@ run_large_full_chunked() {
 
         echo
         echo "------------------------------------------"
-        echo "$dataset test indices [$current : $next_idx)"
+        echo "$dataset test indexes [$current : $next_idx)"
         echo "------------------------------------------"
 
         python -u main_text.py \
@@ -255,7 +255,7 @@ run_fewshot_ood() {
     echo "Trial: $trial"
     echo "=========================================="
 
-    # 5 exemples par classe dans le train; tout le split test est évalué.
+    # 5 examples per class for training; All split test is evaluated.
     python -u main_text.py \
         --dataset "$dataset" \
         --data_dir "$data_dir" \

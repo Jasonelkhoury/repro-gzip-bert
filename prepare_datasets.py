@@ -134,7 +134,7 @@ def parse_textgcn_dataset(name):
                 test.append(row)
             else:
                 raise ValueError(
-                    f"Ohsumed : split inconnu '{split}' à la ligne {line_number}"
+                    f"Ohsumed : unrecognized split '{split}' on the line {line_number}"
                 )
 
         return train, test
@@ -145,7 +145,7 @@ def parse_textgcn_dataset(name):
     ]
     if not corpus_candidates:
         raise FileNotFoundError(
-            f"Corpus {name}.txt introuvable sous {TEXTGCN_REPO}/corpus"
+            f"Corpus {name}.txt not found under {TEXTGCN_REPO}/corpus"
         )
 
     corpus_path = corpus_candidates[0]
@@ -164,7 +164,7 @@ def parse_textgcn_dataset(name):
         if len(parts) != 3:
             raise ValueError(
                 f"{metadata_path}:{line_number}: "
-                f"3 champs attendus : {line!r}"
+                f"expecting 3 fields : {line!r}"
             )
 
         document_id, split, label = parts
@@ -172,7 +172,7 @@ def parse_textgcn_dataset(name):
         if document_id < 0 or document_id >= len(documents):
             raise IndexError(
                 f"{name}: document_id={document_id}, "
-                f"mais corpus de {len(documents)} lignes"
+                f"but corpus of {len(documents)} lignes"
             )
 
         text = documents[document_id].strip()
@@ -184,7 +184,7 @@ def parse_textgcn_dataset(name):
             test.append(row)
         else:
             raise ValueError(
-                f"{name}: split inconnu {split!r} à la ligne {line_number}"
+                f"{name}: split unrecognized {split!r} on the line {line_number}"
             )
 
     return train, test
@@ -234,11 +234,11 @@ def validate_local(name, train, test):
 
     if len(train) != expected_train or len(test) != expected_test:
         raise RuntimeError(
-            f"{name}: tailles incorrectes. Vérifier la révision TextGCN."
+            f"{name}: incorrect sizes. Verify TextGCN revision."
         )
     if len(classes) != expected_classes:
         raise RuntimeError(
-            f"{name}: nombre de classes incorrect : {len(classes)}"
+            f"{name}: number of classes is  : {len(classes)}"
         )
 
 
@@ -285,8 +285,8 @@ def validate_kinnews_kirnews():
         label_names = getattr(label_feature, "names", None)
         if not label_names or len(label_names) != 14:
             raise RuntimeError(
-                f"{config}: le schéma doit déclarer 14 classes, "
-                f"reçu {len(label_names) if label_names else label_names}"
+                f"{config}: 14 classes should be declared, "
+                f"recived {len(label_names) if label_names else label_names}"
             )
 
         observed = set(dataset["train"]["label"]) | set(dataset["test"]["label"])
@@ -294,16 +294,16 @@ def validate_kinnews_kirnews():
 
         print(
             f"[CHECK] {config}: train={actual_train}, test={actual_test}, "
-            f"classes déclarées={len(label_names)}, "
-            f"classes présentes dans les splits={len(observed)}"
+            f"declared classes={len(label_names)}, "
+            f"classes presented in splits={len(observed)}"
         )
-        print(f"[CHECK] Labels déclarés: {label_names}")
+        print(f"[CHECK] declared labels: {label_names}")
         if missing:
             missing_names = [label_names[i] for i in missing]
             print(
-                "[WARN] Labels absents des exemples train+test de cette "
+                "[WARN] missing labels in the examples train+test of this "
                 f"configuration: {missing_names}. "
-                "On conserve les données telles quelles."
+                "Data is conserved as it is."
             )
 
 
@@ -322,8 +322,8 @@ def validate_dengue(train_csv, test_csv):
             header = next(reader, None)
             if header != EXPECTED_DENGUE_HEADER:
                 raise RuntimeError(
-                    f"{path}: en-tête inattendu {header!r}; "
-                    f"attendu {EXPECTED_DENGUE_HEADER!r}"
+                    f"{path}: expected header' {header!r}; "
+                    f"expected {EXPECTED_DENGUE_HEADER!r}"
                 )
 
             raw_count = 0
@@ -333,7 +333,7 @@ def validate_dengue(train_csv, test_csv):
             for line_number, row in enumerate(reader, start=2):
                 if len(row) != 6:
                     raise RuntimeError(
-                        f"{path}, ligne {line_number}: 6 colonnes attendues, "
+                        f"{path}, line {line_number}: expecting 6 columns, "
                         f"reçu {len(row)}"
                     )
                 raw_count += 1
@@ -352,18 +352,18 @@ def validate_dengue(train_csv, test_csv):
         print(
             f"[CHECK] Dengue {split}: raw={raw_count}, "
             f"NPC-Gzip effective={effective_count}, "
-            f"classes sélectionnées={dict(first_positive_counts)}"
+            f"selected classes={dict(first_positive_counts)}"
         )
 
         if raw_count != expected_raw:
             raise RuntimeError(
-                f"Dengue {split}: {raw_count} lignes brutes, "
-                f"{expected_raw} attendues"
+                f"Dengue {split}: {raw_count} raw lines, "
+                f"{expected_raw} expected"
             )
         if effective_count != expected_effective:
             raise RuntimeError(
-                f"Dengue {split}: {effective_count} exemples après le "
-                f"chargeur original, {expected_effective} attendus"
+                f"Dengue {split}: {effective_count} examples after the "
+                f" original load, {expected_effective} expected"
             )
 
 
@@ -402,7 +402,7 @@ def download_dengue():
     test_candidates = list(extracted.rglob("test.csv"))
     if not train_candidates or not test_candidates:
         raise FileNotFoundError(
-            "train.csv ou test.csv introuvable dans dengue_raw.zip"
+            "train.csv ou test.csv not found in dengue_raw.zip"
         )
 
     train_candidates.sort(
@@ -479,7 +479,7 @@ def prepare_hf_large_datasets() -> None:
                 cfg["label_field"],
             )
 
-        print(f"[CHECK] {name} exporté vers {out_dir}")
+        print(f"[CHECK] {name} exported  to {out_dir}")
 
 
 def main():
