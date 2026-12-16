@@ -328,7 +328,7 @@ The paper also evaluates the method on out-of-distribution (OOD) datasets using 
 | filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 |0.456 ± 0.219|
 | kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | 0.237 ± 0.086 |
 | kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | 0.291 ± 0.057|
-| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **pas fait** |
+| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | 0.417 ± 0.109|
 
 **For Gzip+k-NN** : The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments on Gzip+k-NN were successfully reproduced.
 
