@@ -235,6 +235,33 @@ Because BERT architecture consist of Tranformer blocks, it its best to train BER
 
 Before running the notebook, make sure that the notebook is connected to the Internet by clicking Settings -> Turn on Internet and also that it is using GPU by cliking Settings -> Accelerator -> GPU T4 x2.
 
+Note that the environment we use for our execution is as followed : 
+==================================================
+ENVIRONMENT INFORMATION
+==================================================
+Python version : 3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]
+Platform       : Linux-6.18.55+-x86_64-with-glibc2.39
+
+==================================================
+DEPENDENCY VERSIONS
+==================================================
+numpy               : 2.1.3
+pandas              : 2.3.3
+pyarrow             : 23.0.1
+torch               : 2.11.0+cu130
+scikit-learn        : 1.6.1
+datasets            : 4.8.5
+transformers        : 5.20.2
+
+==================================================
+PYTORCH / CUDA INFORMATION
+==================================================
+PyTorch version : 2.11.0+cu130
+CUDA available  : True
+CUDA version    : 13.0
+GPU             : Tesla T4
+GPU count       : 2
+
 
 2. **Running the noteboook**
 
