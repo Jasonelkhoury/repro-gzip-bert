@@ -1,26 +1,26 @@
 FROM python:3.9-slim
 
-# désactive le tamponnage de sortie standard pour voir les logs dans docker
+# Disable standard output buffering to view logs in Docker
 ENV PYTHONUNBUFFERED=1 
 
 ENV NUM_WORKERS=12
 
-# Caches doivent survivre à la suppression du conteneur.
+# Caches must survive container removal
 ENV HF_HOME=/workspace/data/.huggingface
 ENV HF_DATASETS_CACHE=/workspace/data/.huggingface/datasets
 ENV SCIKIT_LEARN_DATA=/workspace/data/.scikit-learn
 
-# Tailles de test par dataset (0 = split test complet)
+# Test sample counts per dataset (0 = full test split)
 ENV DBPEDIA_TEST_SAMPLES=1500
 ENV SOGOU_TEST_SAMPLES=1500
 ENV YAHOO_TEST_SAMPLES=1000
 
-# Découpage optionnel en tranches (ex. 500 par 500)
+# Optional chunking settings (e.g : 500 per chunk)
 ENV TEST_CHUNK_SIZE=500
 ENV TEST_OFFSET=0
 ENV SEED=42
 
-# Installation des paquets nécessaire
+# Install required system packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     bash \
@@ -32,19 +32,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 
 WORKDIR /workspace
-# Dépôt original NPC-Gzip
+# Original NPC-Gzip repository
 RUN git clone --depth 1 \
     https://github.com/bazingagin/npc_gzip.git \
     /workspace/npc_gzip
 
-# Dépendances originales, avec versions compatibles.
+# Original dependencies with compatible versions
 RUN pip install --no-cache-dir \
     -r /workspace/npc_gzip/original_codebase/requirements.txt \
     && pip install --no-cache-dir \
        "pyarrow==14.0.1" \
        "fsspec==2023.6.0"
 
-# Vérification de l'environnement Torch/TorchText.
+# Verify Torch/TorchText/TorchData versions
 RUN python - <<'PY'
 import torch
 import torchtext
@@ -59,7 +59,7 @@ assert torchtext.__version__.startswith("0.14.1")
 assert torchdata.__version__.startswith("0.5.1")
 PY
 
-# Patchs du code original.
+# Modification on source code
 RUN python - <<'PY'
 from pathlib import Path
 import re
@@ -67,7 +67,7 @@ import re
 path = Path("/workspace/npc_gzip/original_codebase/main_text.py")
 source = path.read_text()
 
-# 1. os est nécessaire pour lire NUM_WORKERS.
+# 1. os is required to read NUM_WORKERS
 if "import os" not in source:
     source = source.replace(
         "from functools import partial",
@@ -75,7 +75,7 @@ if "import os" not in source:
         1,
     )
 
-# 2. Remplacer les Pool(5) et Pool(6) codés en dur.
+# 2. Replace hardcoded Pool(5) and Pool(6)
 source, count = re.subn(
     r"Pool\(\s*[56]\s*\)",
     'Pool(int(os.environ.get("NUM_WORKERS", "6")))',
@@ -87,8 +87,8 @@ if count < 2:
         f"Patch multiprocessing incomplet : {count} occurrence(s) remplacée(s)."
     )
 
-# 3. AG_NEWS renvoie des DataPipes non indexables.
-# Le code  utilise ensuite dataset[index].
+# 3. AG_NEWS returns DataPipes not indexable
+# But then the code uses dataset[index].
 needle = "        dataset_pair = eval(args.dataset)(root=args.data_dir)"
 
 replacement = needle + """
@@ -109,8 +109,8 @@ replacement = needle + """
 
 if needle not in source:
     raise RuntimeError(
-        "Impossible de trouver le chargement générique des datasets "
-        "dans main_text.py. Vérifier la version du dépôt."
+        "Could not find generic dataset loading "
+        "in main_text.py. Check repository version."
     )
 
 source = source.replace(needle, replacement, 1)
@@ -130,17 +130,17 @@ source = path.read_text(encoding="utf-8")
 old = "select_text = np.array(label2text[c])[select_idx]"
 new = "select_text = [label2text[c][int(i)] for i in select_idx]"
 
-assert old in source, "Ligne np.array(label2text[c])[select_idx] introuvable dans data.py"
+assert old in source, "The ligne np.array(label2text[c])[select_idx] cannot be found in data.py"
 source = source.replace(old, new)
 path.write_text(source, encoding="utf-8")
-print("data.py patché avec succès (indexation par liste au lieu de np.array).")
+print("data.py modified in success (indexation by list instead of np.array).")
 PY
 
-# Vérifie que les imports fonctionnent après les patchs
+# Verify that imports work after modifications
 RUN cd /workspace/npc_gzip/original_codebase \
     && python -c "import main_text; print('NPC-Gzip import OK')"
 
-# Copie des scripts dans le conteneur
+# Copy of scripts in the container
 COPY prepare_datasets.py /workspace/prepare_datasets.py
 COPY run_repro.sh /workspace/run_repro.sh
 

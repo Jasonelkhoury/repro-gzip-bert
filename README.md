@@ -61,8 +61,8 @@ At first, this result seems quite impressive, since Gzip is a compression algori
 
  - The few-shot experiments rely on randomly selected training examples. As a result, different trials can produce different results depending on which examples are selected.
 
- - Some BERT parameters are not specified in the paper (such as the number of training epochs, ...). We therefore had to make reasonable choices to determine values for these parameters. 
-    Here is how we approached this: **À REMPLIR**
+ - While the paper specifies for BERT a learning rate and batch size for in-distribution datasets, as well as a learning rate, batch size, and number of epochs for OOD datasets, it leaves other important parameters unspecified for both full and few-shot runs,such as : maximum sequence length, batch size in few-shot setups, epoch counts outside OOD settings, and seed choices. 
+ Here is how we approached this: we ran a hyperparameter search using Optuna to find a suitable learning rate for the few-shot experiments and picked practical values for the number of epochs and other training settings across our runs.
 
  - According to [Ken Schutte (2023), Bad numbers in the "gzip beats BERT" paper?](https://kenschutte.com/gzip-knn-paper/), the original code uses k = 2. However, the accuracy calculation has an unexpected behaviour when the two nearest neighbours have different labels: a prediction can be counted as correct if either of the two labels matches the true label.
 
@@ -70,7 +70,7 @@ At first, this result seems quite impressive, since Gzip is a compression algori
 
 ## Reproducibility
 
-### How to reproduce the results
+### How to reproduce the results obtained with the Gzip+k-NN approach
 
 1. **Requirements**
 
@@ -200,10 +200,17 @@ Our project uses the following environment:
     python3 add_full_result.py R8  # Extracts the accuracy from the R8 score.log file and adds or updates the corresponding entry in the summary CSV file.
     ```
     
-   - *Expected running time, and where the outputs are written.*
+    - Reproducing all the results presented below with the Gzip+k-NN approach takes approximately 8 hours using 12 cores.
 
-4. **Automation (bonus)**
-   - *The GitHub Action that produces and/or analyzes the data automatically.*
+   ### How to reproduce the results obtained with the BERT 
+
+   To reproduce the BERT experiments on Kaggle:
+   - Import the BERT notebook into Kaggle.
+   - Enable a GPU accelerator (such as dual Tesla T4 GPUs) and turn on **Internet** in the notebook settings so pretrained weights and public Hugging Face datasets can be downloaded.
+   - Click **Save Version**, select **Save & Run All**, and let the notebook execute all cells and log accuracies into `/kaggle/working/results.csv`.
+
+   Running the full suite of BERT experiments across all datasets and few-shot configurations takes roughly 20 hours on Kaggle's dual Tesla T4 setup.
+
 
 ### Reproduced results
 
@@ -212,7 +219,7 @@ The following sections compare our reproduced results with those reported in the
 #### Full experiments
 
 The following table compares the accuracy obtained in our reproduction with the results reported in the original paper.
-**Ajout de 2 colonnes pour BERT**
+
 | Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) | 
 |---|---:|---:|---:|---:|
 | 20News | 0.685 | **0.685** | 0.868 | **0.739** | 
@@ -227,17 +234,17 @@ The following table compares the accuracy obtained in our reproduction with the 
 
 **For Gzip+k-NN** : Overall, the results are close to those reported in the paper for most datasets. In particular, the results for 20News, R8, Kinnews, Kirundi and Swahili are very close to the original results. R52 and Ohsumed show somewhat larger differences. However, Filipino presents a much larger difference: our reproduction achieved an accuracy of 0.945, compared with 0.998 in the paper.
 
-**For BERT** : .................................................
+**For BERT** : Overall, our reproduced results closely match the paper on AGNews, R8, Filipino, and Swahili, while noticeable drops appear on 20News, R52, Ohsumed, and Kirnews, largely due to unspecified training parameters preseneted above. 
 
 
 For the large datasets, we evaluated partial test subsets due to their large size and compute cost. The table below compares our reproduced accuracies on these partial evaluations with the full test results reported in the paper.  
 
-**POUR BERT ???**
+However, with BERT, we managed to fine-tune the model on the full training sets and evaluate it on the complete test sets for DBpedia and SogouNews. For YahooAnswers, as it contains 1.4 million training samples, we could not complete full fine-tuning within our compute and time constraints.
 
 | Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) | Evaluated test samples | BERT | BERT (FULL Reproduction) | 
 |---|---|---|---|---|---|
 | DBpedia | 0.970 | **0.929** | 1,500 |0.992|**0.993**|
-| SogouNews | 0.975 | **0.967**| 1,000 |0.952||
+| SogouNews | 0.975 | **0.967**| 1,000 |0.952|**0.961**|
 | YahooAnswers | 0.638 | **0.594**| 1,000 |0.768||
 
 
@@ -261,10 +268,10 @@ The following tables presents the results obtained on in-distribution datasets. 
 
 | # Shots | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
-| 5 | 0.622 +/- 0.022  | **0.605** | 0.964 +/- 0.041  | **0.288** |
-| 10 | 0.701 +/- 0.021 | **0.695** | 0.979 +/- 0.007  | **0.608** |
-| 50 | 0.825 +/- 0.003 | **0.818** | 0.986 +/- 0.002  | **0.987** |
-| 100 | 0.857 +/- 0.004 | **0.860** | 0.987 +/- 0.001  | **0.989** |
+| 5 | 0.622 +/- 0.022  | **0.605** | 0.964 +/- 0.041  | **0.563** |
+| 10 | 0.701 +/- 0.021 | **0.695** | 0.979 +/- 0.007  | **0.811** |
+| 50 | 0.825 +/- 0.003 | **0.818** | 0.986 +/- 0.002  | **0.986** |
+| 100 | 0.857 +/- 0.004 | **0.860** | 0.987 +/- 0.001  | **0.988** |
 
 **SogouNews**
 
@@ -277,7 +284,7 @@ The following tables presents the results obtained on in-distribution datasets. 
 
 **For Gzip+k-NN** the results on AG News and DBpedia are particularly close to the original numbers, whereas SogouNews shows a slight drop across shot counts, most visibly at 10 shots.
 
-**POUR BERT ??**
+**For BERT** : Our reproduced results align closely with the paper as the number of shots increases on AG News and DBpedia, whereas larger gaps appear at very low shot counts (5 and 10 shots) and SogouNews remains more variable overall. This pattern reflects few-shot sensitivity to random sample selection across trials.
 
 **OOD datasets (5-shot)**
 
@@ -285,14 +292,14 @@ The paper also evaluates the method on out-of-distribution (OOD) datasets using 
 
 | Dataset | Gzip+k-NN | Gzip+k-NN (Reproduction) |  BERT | BERT (Reproduction) |
 |---|---:|---:|---:|---:|
-| filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 | **0.257** |
-| kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | **0.169** |
-| kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | **0.205** |
-| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **0.285** |
+| filipino | 0.652 +/- 0.048 | **0.616** |0.409 +/- 0.058 | **0.456** |
+| kinnews | 0.458 +/- 0.065| **0.470** |0.240 +/- 0.060 | **0.237** |
+| kirnews | 0.541 +/- 0.056 | **0.513** |0.386 +/- 0.099 | **0.291** |
+| swahili | 0.627 +/- 0.072| **0.630** |0.396 +/- 0.096 | **0.417** |
 
 **For Gzip+k-NN** : The reproduced average accuracies are within the variability ranges reported in the paper for all four datasets. Although some differences can be observed, the results remain relatively close to the original ones. We therefore consider that the few-shot OOD experiments on Gzip+k-NN were successfully reproduced.
 
-**POUR BERT ??**
+**For BERT** : Despite the differences caused by random sample selection and the lack of explicit few-shot training settings in the paper, the results remain within the reported variability ranges.
 
 
 ### Deviations and challenges
@@ -303,9 +310,11 @@ The paper also evaluates the method on out-of-distribution (OOD) datasets using 
 
  - **Number of trials for full experiments**: The paper does not specify how many trials were performed for the full experiments. We therefore considered repeating these experiments to investigate the possible variability in the results. [Specify here whether the reported values are from one run or the average of three runs.]
 
- - **BERT parameters**: ***
+ - **BERT parameters**: As noted earlier, several training settings were not specified in the paper, requiring practical choices and hyperparameter tuning for few-shot setups.
 
- - **Large datasets and computational limitations**: We did not perform the complete experiments on YahooAnswers, DBpedia and SogouNews, as the computational time and storage requirements were too high for our available resources. Instead, we conducted pilot experiments to measure the execution time and storage requirements, and used these measurements to estimate the cost of the full experiments. For Gzip + k-NN, we therefore considered running the experiments with the complete training sets but only a random subset of the test examples rather than processing the entire test sets(1000 test samples for SogouNews and 1500 for DBpedia). For BERT, we also did not reproduce the complete experiments on all three datasets. [ Which BERT experiments were actually completed ????]
+ - **Large datasets and computational limitations**: We did not perform the complete experiments on YahooAnswers, DBpedia and SogouNews, as the computational time and storage requirements were too high for our available resources. Instead, we conducted pilot experiments to measure the execution time and storage requirements, and used these measurements to estimate the cost of the full experiments. For Gzip + k-NN, we therefore considered running the experiments with the complete training sets but only a random subset of the test examples rather than processing the entire test sets(1000 test samples for SogouNews and 1500 for DBpedia). For BERT, we also did not reproduce the result on the YahooAnswers dataset due to its long fine-tuning time.
+
+ - **Checkpoint deletion on Kaggle**: We ran into an issue where Kaggle deleted the checkpoints of the fine-tuned BERT models once the evaluation phase finished, preventing us from presenting them alongside the repository.
 
 ### Is the original study reproducible?
 
@@ -369,11 +378,6 @@ indicate some fragility of the original findings.*
 |   Dataset types       |   Gzip+k-NN should remain strong on out-of-distribution datasets comparatively to BERT    |   Higher accuracy for Gzip+k-NN on out-of-distribution datasets compared with BERT  | Gzip+k-NN  loses its advantage on out-of-distribution over BERT|
   Compressor     |    Switching to alternative compressors may alter classification accuracy   | Results across alternative compressors remain close to the paper's findings    | Gzip+k-NN  loses its advantage  |
 
-
-### Replication executed (optional)
-
-*If you ran a small replication: instructions to execute it, presentation and analysis of
-the results, and whether it confirms the results and conclusions of the original study.*
 
 ## Conclusion
 
