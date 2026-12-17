@@ -182,6 +182,8 @@ Our project uses the following environment:
         --entrypoint bash \
         npc-gzip-repro \
         -c 'cp -a /source/fewshot/. /destination/fewshot/ 2>/dev/null || true; cp -a /source/fewshot_ood/. /destination/fewshot_ood/ 2>/dev/null || true'
+
+      python3 calculate_fewshot_means.py  # Exports the results in a CSV file
     ```
     To retrieve the full experiment results for R8:
     ```bash
@@ -200,13 +202,13 @@ Our project uses the following environment:
     python3 add_full_result.py R8  # Extracts the accuracy from the R8 score.log file and adds or updates the corresponding entry in the summary CSV file.
     ```
     
-    - Reproducing all the results presented below with the Gzip+k-NN approach takes approximately 8 hours using 12 cores.
+    - Reproducing all the results presented below with the Gzip+k-NN approach takes approximately 8 hours using 12 cores. The distances matrices and the execution logs were published on Zenodo, [right here](https://zenodo.org/records/25203478).
 
-   ### How to reproduce the results obtained with the BERT 
+   ### How to reproduce the results obtained with BERT 
 
    To reproduce the BERT experiments on Kaggle:
    - Import the BERT notebook into Kaggle.
-   - Enable a GPU accelerator (such as dual Tesla T4 GPUs) and turn on **Internet** in the notebook settings so pretrained weights and public Hugging Face datasets can be downloaded.
+   - Enable a GPU accelerator (such as dual Tesla T4 GPUs) and turn on **Internet** in the notebook settings so public datasets can be downloaded.
    - Click **Save Version**, select **Save & Run All**, and let the notebook execute all cells and log accuracies into `/kaggle/working/results.csv`.
 
    Running the full suite of BERT experiments across all datasets and few-shot configurations takes roughly 20 hours on Kaggle's dual Tesla T4 setup.
@@ -381,8 +383,16 @@ indicate some fragility of the original findings.*
 
 ## Conclusion
 
-- *Recap your findings on reproducibility and on the replication protocol.*
-- *Discuss the limitations of your work, and what should be done next.*
+
+Overall, we were able to reproduce most of the results reported in the original paper, particularly for Gzip+k-NN, where our results were generally close to the published values. BERT results were also successfully reproduced on several datasets, although larger differences appeared in some experiments, partly due to unspecified training parameters.
+
+The original paper reports that Gzip+k-NN performs better than BERT on out-of-distribution datasets, while BERT has an advantage on in-distribution datasets. Our reproduction confirms these findings. However, the issues highlighted by Ken Schutte raise important questions about the validity of this conclusion.
+
+First, several datasets, especially out of distrubution one's, contain duplicate examples shared between the training and test sets. This particularly benefits similarity based methods such as Gzip+k-NN, which can directly retrieve examples already seen during training.
+
+Second, the unusual accuracy calculation when the two nearest neighbours have different labels, leads to higher reported accuracy than standard k-NN classifications, according to [ ken Schutte results](https://github.com/kts/gzip-knn/blob/main/results.txt).
+
+To investigate these issues further, we would have liked to perform additional experiments. In particular, we could remove overlapping examples between training and test sets and evaluate Gzip+k-NN again using conventional classification and tie-breaking strategies. This would help determine how much the original results depend on these implementation and dataset issues, and whether the results of Ken Schutte can be reproducible or not. 
 
 ## AI usage statement
 
