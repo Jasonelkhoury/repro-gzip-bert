@@ -400,7 +400,9 @@ To investigate these issues further, we would have liked to perform additional e
 
 | Tool and model | Used for | What you checked |
 |----------------|----------|------------------|
-| *...*          | *...*    | *...*            |
+| *GPT*          | *Debugging*    | *The issue with the data types returned by the AG_NEWS loader, as well as other technical bugs.* |
+| *GPT* | *Refactoring*|*Refactoring run_repro.sh, prepare_datasets.py, and add_full_result.py to improve code readability.* |
+                                                       
 
 
 
