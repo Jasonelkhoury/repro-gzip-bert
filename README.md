@@ -205,7 +205,7 @@ Our project uses the following environment:
    ### How to reproduce the results obtained with BERT 
 
    To reproduce the BERT experiments on Kaggle:
-   - Import the BERT notebook into Kaggle.
+   - Import the BERT [notebook](BERT_experiments.ipynb) into Kaggle.
    - Enable a GPU accelerator (such as dual Tesla T4 GPUs) and turn on **Internet** in the notebook settings so public datasets can be downloaded.
    - Click **Save Version**, select **Save & Run All**, and let the notebook execute all cells and log accuracies into `/kaggle/working/results.csv`.
 
