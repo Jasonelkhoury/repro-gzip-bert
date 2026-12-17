@@ -5,17 +5,15 @@
 *Zhiying Jiang, Matthew Y. R. Yang, Mikhail Tsirlin, Raphael Tang, Yiqin Dai, and Jimmy Lin. (2023). “Low-Resource” Text Classification: A Parameter-Free Classification Method with Compressors. Findings of the Association for Computational Linguistics: ACL 2023, pp. 6810–6828.*
 *https://aclanthology.org/2023.findings-acl.426.pdf*
 
-*Source code: github.com/bazingagin/npc_gzip*
+*Source code: [github.com/bazingagin/npc_gzip](https://github.com/bazingagin/npc_gzip)*
 
 ## Introduction
 
-This project aims to reproduce the results of a paper that studies the efficiency of text classification using the Gzip compressor combined with a k-nearest neighbors (k-NN) classifier. The paper shows that this method can outperform BERT, a much heavier neural network model with 1.4M parameters that requires a training phase, as well as other models that were not included in our study.
+This project aims to reproduce the results of a paper that studies the efficiency of text classification using the Gzip compressor combined with a k-nearest neighbors (k-NN) classifier. The paper shows that this method can outperform BERT, a much heavier neural network model with 109M parameters that requires a training phase, as well as other models that were not included in our study.
 
-We therefore tried to reproduce the results obtained in the paper with both Gzip + k-NN and BERT. Overall, our reproduction was successful. Our approach was to use the original code provided by the authors for Gzip + k-NN and the official code of the used version of BERT in the paper. And reproduce the results on the exact datasets in the paper. 
+We therefore tried to reproduce the results obtained in the paper with both Gzip + k-NN and BERT. Overall, our reproduction was successful. Our approach was to use the original code provided by the authors for Gzip + k-NN and the official code of the used version of BERT in the paper. And reproduce the results on the exact datasets mentioned in the paper. 
 
 ## What the study is about
-
-*Steps 1 and 2 of the instructions: AI-free, short answers, in your own words.*
 
 ### Research question and results
 
@@ -52,9 +50,9 @@ At first, this result seems quite impressive, since Gzip is a compression algori
 
 - **Methods and algorithms:** We used the Gzip + k-NN implementation provided by the authors. For BERT, we used the original implementation of the version used in the paper [BERT_base_uncased](https://huggingface.co/google-bert/bert-base-uncased)
 
-- **Material resources:** Each of us had access to a computer with a 14-core processor. This allowed us to speed up the Gzip experiments by using 12 processes instead of the 6 used in the original source code.
+- **Material resources:** Each of us had access to a computer with a 14-core processor. This allowed us to speed up the Gzip experiments by using 12 processes instead of the 6 used in the original source code. Regarding storage, the generated outputs of the Gzip + k-NN  experiments, took approximately 12 GB of memory. 
 
-  For the BERT experiments, we used Kaggle Notebooks to perform the computations. Regarding storage, the Gzip experiments required XX GB of space for the results, and YY GB for BERT. 
+  For the BERT experiments, we used Kaggle Notebooks to perform the computations.
 
   ### Ambiguities and variability factors
  - Missing datasets sources mentioned up here. 
@@ -87,7 +85,7 @@ Our project uses the following environment:
 
 
 2. **Setting up the environment**
-   First, we build the Docker image. During this step, the original source code is cloned into the image, the technical adaptations described above are applied, and the two additional scripts (prepare_datasets.py and run_repro.sh) are copied into the container.
+   First, we build the Docker image. During this step, the original source code is cloned into the image, the technical adaptations described above are applied, and the two additional scripts ([prepare_datasets.py](prepare_datasets.py) and [run_repro.sh](run_repro.sh)) are copied into the container.
 
     The following command is sufficient to build the image:
 
@@ -100,8 +98,8 @@ Our project uses the following environment:
     docker volume create npc-gzip-data
     docker volume create npc-gzip-results
     ```
-    Some datasets are loaded directly from external sources by the original code, while others need to be downloaded and prepared locally. For that, we use the sources we identified and validate the datasets before running the experiments. In particular, we check their sizes to make sure that they match the expected values and have not changed since the experiments reported in the paper were made.
-    We can perform this preparation and validation step by running:
+
+    Then, we can load and verify the datasets  by running:
 
     ```bash
     docker run --rm \
@@ -114,8 +112,7 @@ Our project uses the following environment:
 
 
 3. **Reproducing the results**
-   - *How to run the automated scripts that produce the data, and the scripts or notebooks
-     that analyze it:*
+  
      Once the environment and datasets are ready, we can start reproducing the experiments reported in the paper. We first reproduce the few-shot experiments. These experiments can be launched with the following command:
     ```bash
     docker run --rm \
@@ -127,9 +124,11 @@ Our project uses the following environment:
     ```
     For the experiments using the full training and testing sets, we preferred to run each dataset separately, since these experiments can require a significant amount of computation time and storage space.
     For example, to reproduce the full experiment on R8, we use: 
+
+    **You can replace R8 by any dataset name of the datasets mentioned above, but you SHOULD use the names mentioned in the datasets table above.**
     ```bash
     docker run --rm \
-      -e MODE=R8 \
+      -e MODE=R8 \                                
       -e NUM_WORKERS=12 \
       -v npc-gzip-data:/workspace/data \
       -v npc-gzip-results:/workspace/results \
@@ -169,40 +168,39 @@ Our project uses the following environment:
       -v npc-gzip-results:/workspace/results \
       npc-gzip-repro
     ```
-    4. **Retrieving and analysing the results**
-    After the experiments have finished, the results can be copied from the Docker volume to the local machine for further analysis and archiving.
+  4. **Retrieving and analysing the results :**
+     After the experiments have finished, the results can be copied from the Docker volume to the local machine for further analysis and archiving.
 
-    For example, to retrieve the few-shot results:
-    ```bash
-      mkdir -p results_few_shots                                                                                      
+      For example, to retrieve the few-shot results:
+      ```bash
+        mkdir -p results_few_shots                                                                                      
 
-     docker run --rm \
+      docker run --rm \
+          -v npc-gzip-results:/source:ro \
+          -v "$PWD/results_few_shots:/destination" \
+          --entrypoint bash \
+          npc-gzip-repro \
+          -c 'cp -a /source/fewshot/. /destination/fewshot/ 2>/dev/null || true; cp -a /source/fewshot_ood/. /destination/fewshot_ood/ 2>/dev/null || true'
+
+        python3 calculate_fewshot_means.py  # Exports the results in a CSV file
+      ```
+      To retrieve the full experiment results on any dataset of the project:
+      ```bash
+      mkdir -p results/full
+
+      docker run --rm \
         -v npc-gzip-results:/source:ro \
-        -v "$PWD/results_few_shots:/destination" \
+        -v "$PWD/results:/destination" \
         --entrypoint bash \
         npc-gzip-repro \
-        -c 'cp -a /source/fewshot/. /destination/fewshot/ 2>/dev/null || true; cp -a /source/fewshot_ood/. /destination/fewshot_ood/ 2>/dev/null || true'
-
-      python3 calculate_fewshot_means.py  # Exports the results in a CSV file
-    ```
-    To retrieve the full experiment results for R8:
-    ```bash
-    mkdir -p results/full
-
-    docker run --rm \
-      -v npc-gzip-results:/source:ro \
-      -v "$PWD/results:/destination" \
-      --entrypoint bash \
-      npc-gzip-repro \
-      -lc 'cp -a /source/full/R8 /destination/full/'
-    ```
-    Finally, we can update a CSV file to keep track of the results obtained for each dataset. For example, after retrieving the R8 results, we use:
-    ```bash
-    sudo chown -R "$USER":"$(id -gn)" results/ # In order to change the ownership of the copied files so that they can be accessed and modified by the current user
-    python3 add_full_result.py R8  # Extracts the accuracy from the R8 score.log file and adds or updates the corresponding entry in the summary CSV file.
-    ```
-    
-    - Reproducing all the results presented below with the Gzip+k-NN approach takes approximately 8 hours using 12 cores. The distances matrices and the execution logs were published on Zenodo, [right here](https://zenodo.org/records/25203478).
+        -lc 'cp -a /source/full/R8 /destination/full/'
+      ```
+      Finally, we can update a CSV file to keep track of the results obtained for each dataset. For example, after retrieving the R8 results, we use:
+      ```bash
+      sudo chown -R "$USER":"$(id -gn)" results/ # In order to change the ownership of the copied files so that they can be accessed and modified by the current user
+      python3 add_full_result.py R8  # Extracts the accuracy from the R8 score.log file and adds or updates the corresponding entry in the summary CSV file.
+      ```
+  Reproducing all the results presented below with the Gzip+k-NN approach takes approximately 8 hours using 12 cores. The distances matrices and the execution logs were published on Zenodo, [right here](https://zenodo.org/records/25203478).
 
    ### How to reproduce the results obtained with BERT 
 
@@ -320,8 +318,6 @@ The paper also evaluates the method on out-of-distribution (OOD) datasets using 
 
 ### Is the original study reproducible?
 
-*Do you confirm the original results, to what degree, and which factors explain the
-differences? Support your answer with the evidence above.*
 
 Although we were able to reproduce most of the reported results with relatively small differences, some aspects of the original study raise questions about the reliability of its results.
 
@@ -395,8 +391,6 @@ Second, the unusual accuracy calculation when the two nearest neighbours have di
 To investigate these issues further, we would have liked to perform additional experiments. In particular, we could remove overlapping examples between training and test sets and evaluate Gzip+k-NN again using conventional classification and tie-breaking strategies. This would help determine how much the original results depend on these implementation and dataset issues, and whether the results of Ken Schutte can be reproducible or not. 
 
 ## AI usage statement
-
-*Steps 1 and 2 are AI-free. From Step 3 on, declare each usage.*
 
 | Tool and model | Used for | What you checked |
 |----------------|----------|------------------|
